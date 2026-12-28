@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# 虚拟环境
+.venv/
+venv/
+env/
+conda-env/
+
+# 模型权重、大数据集与仿真视频
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.h5
+*.hdf5
+*.pkl
+*.npz
+*.npy
+*.mp4
+*.avi
+*.mov
+*.gif
+data/
+datasets/
+checkpoints/
+weights/
+
+# 实验日志与追踪
+wandb/
+runs/
+mlruns/
+outputs/
+logs/
+*.tfevents*
+
+# IDE 与系统文件
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.tmp
