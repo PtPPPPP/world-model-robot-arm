@@ -1,0 +1,151 @@
+diff --git a/tdmpc2/common/logger.py b/tdmpc2/common/logger.py
+index b9b0b1f..f68a0b0 100755
+--- a/tdmpc2/common/logger.py
++++ b/tdmpc2/common/logger.py
+@@ -88,7 +88,7 @@ class VideoRecorder:
+ 
+ 	def init(self, env, enabled=True):
+ 		self.frames = []
+-		self.enabled = self._save_dir and self._wandb and enabled
++		self.enabled = bool(self._save_dir and enabled)
+ 		self.record(env)
+ 
+ 	def record(self, env):
+@@ -98,9 +98,12 @@ class VideoRecorder:
+ 	def save(self, step, key='videos/eval_video'):
+ 		if self.enabled and len(self.frames) > 0:
+ 			frames = np.stack(self.frames)
+-			return self._wandb.log(
+-				{key: self._wandb.Video(frames.transpose(0, 3, 1, 2), fps=self.fps, format='mp4')}, step=step
+-			)
++			import imageio
++			imageio.mimsave(self._save_dir / f'{step}.mp4', frames, fps=self.fps)
++			if self._wandb:
++				return self._wandb.log(
++					{key: self._wandb.Video(frames.transpose(0, 3, 1, 2), fps=self.fps, format='mp4')}, step=step
++				)
+ 
+ 
+ class Logger:
+@@ -119,10 +122,8 @@ class Logger:
+ 		self.entity = cfg.get("wandb_entity", "none")
+ 		if not cfg.enable_wandb or self.project == "none" or self.entity == "none":
+ 			print(colored("Wandb disabled.", "blue", attrs=["bold"]))
+-			cfg.save_agent = False
+-			cfg.save_video = False
+ 			self._wandb = None
+-			self._video = None
++			self._video = VideoRecorder(cfg, None) if cfg.save_video else None
+ 			return
+ 		os.environ["WANDB_SILENT"] = "true" if cfg.wandb_silent else "false"
+ 		import wandb
+@@ -234,7 +235,9 @@ class Logger:
+ 			self._wandb.log(_d, step=d[xkey])
+ 		if category == "eval" and self._save_csv:
+ 			keys = ["step", "episode_reward"]
+-			self._eval.append(np.array([d[keys[0]], d[keys[1]]]))
++			if "episode_success" in d:
++				keys.append("episode_success")
++			self._eval.append(np.array([d[k] for k in keys]))
+ 			pd.DataFrame(np.array(self._eval)).to_csv(
+ 				self._log_dir / "eval.csv", header=keys, index=None
+ 			)
+diff --git a/tdmpc2/envs/__init__.py b/tdmpc2/envs/__init__.py
+index 46f99a8..a9201e7 100644
+--- a/tdmpc2/envs/__init__.py
++++ b/tdmpc2/envs/__init__.py
+@@ -59,7 +59,7 @@ def make_env(cfg):
+ 	"""
+ 	Make an environment for TD-MPC2 experiments.
+ 	"""
+-	gym.logger.set_level(40)
++	gym.logger.min_level = 40
+ 	if cfg.multitask:
+ 		env = make_multitask_env(cfg)
+ 
+@@ -78,6 +78,6 @@ def make_env(cfg):
+ 	except: # Box
+ 		cfg.obs_shape = {cfg.get('obs', 'state'): env.observation_space.shape}
+ 	cfg.action_dim = env.action_space.shape[0]
+-	cfg.episode_length = env.max_episode_steps
++	cfg.episode_length = env.get_wrapper_attr('max_episode_steps')
+ 	cfg.seed_steps = max(1000, 5*cfg.episode_length)
+ 	return env
+diff --git a/tdmpc2/envs/metaworld.py b/tdmpc2/envs/metaworld.py
+index f9b3513..f1aeea6 100644
+--- a/tdmpc2/envs/metaworld.py
++++ b/tdmpc2/envs/metaworld.py
+@@ -1,8 +1,9 @@
+ import numpy as np
+-import gym
++import gymnasium as gym
++from gymnasium.envs.mujoco.mujoco_rendering import MujocoRenderer
+ from envs.wrappers.timeout import Timeout
+ 
+-from metaworld.envs import ALL_V2_ENVIRONMENTS_GOAL_OBSERVABLE
++from metaworld.env_dict import ALL_V3_ENVIRONMENTS_GOAL_OBSERVABLE
+ 
+ 
+ class MetaWorldWrapper(gym.Wrapper):
+@@ -11,18 +12,29 @@ class MetaWorldWrapper(gym.Wrapper):
+ 		self.env = env
+ 		self.cfg = cfg
+ 		self.camera_name = "corner2"
+-		self.env.model.cam_pos[2] = [0.75, 0.075, 0.7]
++		cam_id = self.env.model.camera(self.camera_name).id
++		self.env.model.cam_pos[cam_id] = [0.75, 0.075, 0.7]
+ 		self.env._freeze_rand_vec = False
++		if getattr(self.env, "mujoco_renderer", None) is not None:
++			self.env.mujoco_renderer.close()
++		self.env.mujoco_renderer = MujocoRenderer(
++			self.env.model,
++			self.env.data,
++			camera_name=self.camera_name,
++			width=384,
++			height=384,
++		)
+ 
+ 	def reset(self, **kwargs):
+-		obs = super().reset(**kwargs).astype(np.float32)
+-		self.env.step(np.zeros(self.env.action_space.shape))
++		obs, _ = super().reset(**kwargs)
++		obs = obs.astype(np.float32)
++		self.env.step(np.zeros(self.env.action_space.shape, dtype=np.float32))
+ 		return obs
+ 
+ 	def step(self, action):
+ 		reward = 0
+ 		for _ in range(2):
+-			obs, r, _, info = self.env.step(action.copy())
++			obs, r, _, _, info = self.env.step(action.copy())
+ 			reward += r
+ 		obs = obs.astype(np.float32)
+ 		return obs, reward, False, info
+@@ -32,21 +44,20 @@ class MetaWorldWrapper(gym.Wrapper):
+ 		return self.env.unwrapped
+ 
+ 	def render(self, *args, **kwargs):
+-		return self.env.render(
+-			offscreen=True, resolution=(384, 384), camera_name=self.camera_name
+-		).copy()
++		return self.env.render().copy()
+ 
+ 
+ def make_env(cfg):
+ 	"""
+ 	Make Meta-World environment.
+ 	"""
+-	env_id = cfg.task.split("-", 1)[-1] + "-v2-goal-observable"
+-	if not cfg.task.startswith('mw-') or env_id not in ALL_V2_ENVIRONMENTS_GOAL_OBSERVABLE:
++	env_id = cfg.task.split("-", 1)[-1] + "-v3-goal-observable"
++	if not cfg.task.startswith('mw-') or env_id not in ALL_V3_ENVIRONMENTS_GOAL_OBSERVABLE:
+ 		raise ValueError('Unknown task:', cfg.task)
+ 	assert cfg.obs == 'state', 'This task only supports state observations.'
+-	env = ALL_V2_ENVIRONMENTS_GOAL_OBSERVABLE[env_id](seed=cfg.seed)
++	env = ALL_V3_ENVIRONMENTS_GOAL_OBSERVABLE[env_id](
++		seed=cfg.seed, render_mode="rgb_array"
++	)
+ 	env = MetaWorldWrapper(env, cfg)
+ 	env = Timeout(env, max_episode_steps=100)
+-	env.max_episode_steps = env._max_episode_steps
+ 	return env

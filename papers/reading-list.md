@@ -6,22 +6,26 @@
 
 ## Tier 1：必读奠基与直接基线（建议开题前优先精读）
 
-- [ ] **DINO-WM** (2024/2025) — *DINO-WM: World Models on Pre-trained Visual Features enable Zero-shot Planning*
+- [x] **DINO-WM** (2024/2025) — *DINO-WM: World Models on Pre-trained Visual Features enable Zero-shot Planning*
   - 论文：<https://arxiv.org/abs/2411.04983>
   - 代码：<https://github.com/gaoyuezhou/dino_wm>
   - 精读重点：冻结 DINOv2 patch 特征的动力学预测器结构、为何放弃像素重建、目标图像驱动的 CEM 测试时规划流程、局限性与计算耗时。
-- [ ] **TD-MPC2** (2023/2024) — *TD-MPC2: Scalable, Robust World Models for Continuous Control*
+  - 精读笔记：[notes/dino-wm.md](notes/dino-wm.md)
+- [x] **TD-MPC2** (2023/2024) — *TD-MPC2: Scalable, Robust World Models for Continuous Control*
   - 论文：<https://arxiv.org/abs/2310.16828>
   - 代码：<https://github.com/nicklashansen/tdmpc2>
   - 精读重点：无解码器隐空间世界模型组成（编码器、动力学、奖励、Q 函数、策略先验）、MPPI 规划与终端价值引导、连续控制多任务缩放方法。
-- [ ] **DreamerV3** (2023) — *Mastering Diverse Domains through World Models*
+  - 精读笔记：[notes/td-mpc2.md](notes/td-mpc2.md)（含改进方案：[notes/td-mpc2-improvements.md](notes/td-mpc2-improvements.md)）
+- [x] **DreamerV3** (2023) — *Mastering Diverse Domains through World Models*
   - 论文：<https://arxiv.org/abs/2301.04104>
   - 代码：<https://github.com/danijar/dreamerv3>
   - 精读重点：RSSM 世界模型结构、离散潜在表征与 symlog 归一化、跨任务超参稳定技巧、想象轨迹训练 actor-critic 的样本效率来源。
-- [ ] **DayDreamer** (2022) — *DayDreamer: World Models for Physical Robot Learning*
+  - 精读笔记：[notes/dreamerv3.md](notes/dreamerv3.md)
+- [x] **DayDreamer** (2022) — *DayDreamer: World Models for Physical Robot Learning*
   - 论文：<https://arxiv.org/abs/2206.14176>
   - 代码：<https://github.com/danijar/daydreamer>
   - 精读重点：世界模型直接在真实物理机器人（包括机械臂/四足）上在线学习的工程实现与异步控制设计。
+  - 精读笔记：[notes/daydreamer.md](notes/daydreamer.md)
 
 ---
 

@@ -46,3 +46,6 @@ logs/
 .DS_Store
 Thumbs.db
 *.tmp
+
+# 第三方上游克隆仓库（补丁保存在 src/patches/）
+src/tdmpc2/

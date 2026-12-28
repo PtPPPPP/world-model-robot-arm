@@ -1,0 +1,163 @@
+# Ubuntu 运行环境实测与基线选型记录（env-info）
+
+> 采集日期：`2026-12-28`  
+> 工作区路径：`/home/ptp/world-model-robot-arm`（纯 ASCII 无空格路径）  
+> 状态说明：本文档中所有硬件参数、包版本与验证输出均为本机实测结果；未验证项已显式标注。
+
+---
+
+## 1. 主机与系统信息（已实测）
+
+| 项目 | 实测值 |
+| --- | --- |
+| 操作系统 | `Ubuntu 24.04.5 LTS`（`noble`） |
+| 内核版本 | `Linux PtP 7.0.0-56-generic #56~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC x86_64` |
+| CPU | `Intel(R) Core(TM) Ultra 5 225H`（`14` 逻辑核） |
+| 内存 | 总计 `30Gi`（采样时可用 `23Gi`），Swap `23Gi` |
+| 磁盘（`/`，`/dev/nvme0n1p5`） | 总计 `295G`；环境搭建前已用 `218G` / 可用 `63G`（`78%`）；基础环境后已用 `224G` / 可用 `56G`（`81%`）；补齐 TD-MPC2 与 Meta-World v3 依赖及 smoke test 后已用 `227G` / 可用 `53G`（`82%`） |
+| 隔离环境占用 | `.venv`：`7.0G`；`src/tdmpc2`：`15M`；`logs`：`127M`（含 smoke test 与两个 50k 基线产物）；`~/.cache/uv`：`82M`（初始采样） |
+| Git | `git version 2.43.0`；主仓库远端 `https://github.com/PtPPPPP/world-model-robot-arm.git`；基线 `src/tdmpc2`（`nicklashansen/tdmpc2`）commit `332f19e4aba4bffe2dc736f45ea7f7bdc585903a` |
+| 网络代理 | 已配置 `http_proxy` / `https_proxy` = `http://127.0.0.1:7890` |
+
+> **磁盘提示**：根分区 `/` 当前剩余 `53G`（已用 `82%`），后续应避免拉取数十 GB 的多任务离线大数据集，优先选择在线训练或轻量级子集，并及时清理无用缓存与 checkpoint。
+
+---
+
+## 2. GPU、驱动与 CUDA（已实测）
+
+| 项目 | 实测值 |
+| --- | --- |
+| GPU 型号 | `NVIDIA GeForce RTX 5060 Laptop GPU` |
+| 显存 | `8151 MiB`（约 `8 GB`） |
+| Compute Capability | `12.0`（Blackwell 架构，`sm_120`） |
+| NVIDIA 驱动版本 | `595.112.07` |
+| Driver CUDA 版本 | `13.2`（`nvidia-smi` 输出） |
+| 系统 `nvcc` / `/usr/local/cuda*` | **未安装**（当前仅依赖 PyTorch wheel 自带的 `cu128` CUDA 运行时；若后续需要编译 CUDA 扩展再按需安装） |
+| 采样时功耗上限 | `55W`（空闲 `11W` / `44°C`，`15MiB / 8151MiB`） |
+
+---
+
+## 3. 系统工具链与图形渲染后端（已实测）
+
+### 3.1 开发与媒体工具
+- **已安装**：`python3`（系统 `Python 3.12.3`）、`pip3`、`git`（`2.43.0`）、`gcc`、`g++`、`cmake`、`ffmpeg`、`curl`、`wget`
+- **本次新安装**：`uv 0.14.0`（安装至 `/home/ptp/.local/bin/uv`）
+- **未安装**：`conda` / `mamba` / `micromamba`、`patchelf`、`xvfb-run`
+
+### 3.2 图形与无头渲染库（`ldconfig -p`）
+- **已就绪**：`libEGL.so.1`、`libEGL_nvidia.so.0`、`libEGL_mesa.so.0`、`libGL.so.1`、`libGLX_nvidia.so.0`、`libGLX_mesa.so.0`、`libGLEW.so.2.2`、`libGLU.so.1`、`libvulkan.so.1`（含 `libvulkan_intel.so` / `libvulkan_lvp.so` 等 ICD）
+- **未安装**：系统级 `libglfw3`（Python 包已安装 `glfw==2.11.1`）、`libOSMesa`
+
+---
+
+## 4. Python 隔离环境与核心包版本（已搭建）
+
+- **环境管理**：`uv 0.14.0`
+- **环境路径**：`/home/ptp/world-model-robot-arm/.venv`（已在 `.gitignore` 中忽略）
+- **Python 版本**：`CPython 3.11.18`（避免使用系统 `Python 3.12.3`）
+- **选型理由**：`Python 3.11` 与 `torch==2.7.1+cu128` 同时兼容 `TD-MPC2` 官方环境与 `DINO-WM` 基础需求，且原生支持 RTX 5060 Blackwell（`sm_120`）。
+
+### 已安装关键包（实测版本）
+
+| 包名 | 版本 | 备注 |
+| --- | --- | --- |
+| `torch` | `2.7.1+cu128` | PyTorch `cu128` 源 |
+| `torchvision` | `0.22.1+cu128` | PyTorch `cu128` 源 |
+| `triton` | `3.3.1` | 随 PyTorch 安装 |
+| `numpy` | `1.26.4` | 锁定 `<2` 以避免机器人仿真 ABI 冲突 |
+| `mujoco` | `3.3.0` | 为适配 `metaworld==3.1.2` 从初始 `4.2.0` 调整至 `3.3.0` |
+| `gymnasium` | `1.4.0` | 需适配 `gym.logger.min_level` 与 `get_wrapper_attr` |
+| `metaworld` | `3.1.2` | 现代 Meta-World v3（`ALL_V3_ENVIRONMENTS_GOAL_OBSERVABLE`） |
+| `tensordict` | `0.8.3` | TD-MPC2 依赖 |
+| `torchrl` | `0.8.1` | TD-MPC2 依赖 |
+| `pandas` | `2.0.3` | TD-MPC2 日志 CSV |
+| `kornia` | `0.7.2` | TD-MPC2 数据增强依赖 |
+| `moviepy` | `1.0.3` | TD-MPC2 视频依赖 |
+| `wandb` | `0.17.4` | TD-MPC2 日志依赖（当前实验均设 `enable_wandb=false`） |
+| `hydra-submitit-launcher` | `1.2.0` | TD-MPC2 Hydra launcher |
+| `submitit` | `1.5.1` | Hydra launcher 依赖 |
+| `termcolor` | `2.4.0` | TD-MPC2 终端着色 |
+| `scipy` | `1.17.1` | 科学计算 |
+| `matplotlib` | `3.11.2` | 绘图 |
+| `imageio` | `2.39.0` | 图像/视频读写（本地 MP4 录制使用） |
+| `imageio-ffmpeg` | `0.8.2` | 视频编码 |
+| `hydra-core` | `1.3.8` | 配置管理 |
+| `omegaconf` | `2.3.1` | 配置管理 |
+| `glfw` | `2.11.1` | Python 绑定 |
+
+> **版本兼容说明**：当前 `mujoco` 已实测安装为 `3.3.0`（与 `metaworld==3.1.2` 兼容），基础环境早期验证（第 5.2 节）运行于 `mujoco==4.2.0`；第 5.3 节 Meta-World v3 渲染与 TD-MPC2 smoke test 均运行于 `mujoco==3.3.0`。
+
+---
+
+## 5. 最小验证结果
+
+### 5.1 PyTorch CUDA（`sm_120`）验证 — **已验证**
+执行命令：
+```bash
+.venv/bin/python -c "import torch, torchvision; print('torch:', torch.__version__, 'torchvision:', torchvision.__version__); print('cuda_available:', torch.cuda.is_available()); print('device:', torch.cuda.get_device_name(0), 'capability:', torch.cuda.get_device_capability(0)); print('cuda_version_torch:', torch.version.cuda, 'cudnn:', torch.backends.cudnn.version()); x = torch.randn(64, 64, device='cuda'); y = x @ x; torch.cuda.synchronize(); print('matmul_shape:', tuple(y.shape), 'mean:', round(y.mean().item(), 6))"
+```
+实测输出：
+```text
+torch: 2.7.1+cu128 torchvision: 0.22.1+cu128
+cuda_available: True
+device: NVIDIA GeForce RTX 5060 Laptop GPU capability: (12, 0)
+cuda_version_torch: 12.8 cudnn: 90701
+matmul_shape: (64, 64) mean: -0.092661
+```
+结论：PyTorch `2.7.1+cu128` 正常识别 RTX 5060 (`sm_120`) 并完成 CUDA 矩阵乘法，无架构不兼容报错。
+
+### 5.2 MuJoCo 无头渲染（`MUJOCO_GL=egl`）验证 — **已验证**
+执行命令：
+```bash
+MUJOCO_GL=egl .venv/bin/python -c "import mujoco, gymnasium, numpy, imageio, hydra, scipy, matplotlib, omegaconf; m = mujoco.MjModel.from_xml_string('<mujoco><worldbody><light pos=\"0 0 2\"/><geom type=\"plane\" size=\"1 1 0.1\"/><body pos=\"0 0 0.5\"><geom type=\"box\" size=\"0.1 0.1 0.1\"/></body></worldbody></mujoco>'); d = mujoco.MjData(m); mujoco.mj_step(m, d); r = mujoco.Renderer(m, height=64, width=64); r.update_scene(d); img = r.render(); r.close(); print('mujoco:', mujoco.__version__, 'gymnasium:', gymnasium.__version__, 'numpy:', numpy.__version__, 'scipy:', scipy.__version__, 'matplotlib:', matplotlib.__version__, 'imageio:', imageio.__version__, 'hydra:', hydra.__version__, 'omegaconf:', omegaconf.__version__, 'render:', img.shape, img.dtype, 'min/max:', int(img.min()), int(img.max()))"
+```
+实测输出：
+```text
+mujoco: 4.2.0 gymnasium: 1.4.0 numpy: 1.26.4 scipy: 1.17.1 matplotlib: 3.11.2 imageio: 2.39.0 hydra: 1.3.8 omegaconf: 2.3.1 render: (64, 64, 3) uint8 min/max: 0 145
+```
+结论：`MUJOCO_GL=egl` 无头渲染正常工作，输出 `(64, 64, 3) uint8` 非全黑图像（像素范围 `0`–`145`）。
+
+### 5.3 TD-MPC2 + Meta-World v3 适配与 Smoke Test — **已验证**
+- **基线仓库**：`src/tdmpc2`（`nicklashansen/tdmpc2`，commit `332f19e4aba4bffe2dc736f45ea7f7bdc585903a`）。
+- **最小改动文件**：
+  - `src/tdmpc2/tdmpc2/envs/metaworld.py`：切换至 `gymnasium`、`ALL_V3_ENVIRONMENTS_GOAL_OBSERVABLE`（`-v3-goal-observable`）、`render_mode="rgb_array"`、`cam_id = model.camera("corner2").id` 位姿 `[0.75, 0.075, 0.7]`、`_freeze_rand_vec = False`、`MujocoRenderer(..., width=384, height=384)`、适配 2 元组 `reset()` 与 5 元组 `step()`（action repeat=2），移除无 setter 的 `env.max_episode_steps = ...` 赋值。
+  - `src/tdmpc2/tdmpc2/envs/__init__.py`：`gym.logger.set_level(40)` → `gym.logger.min_level = 40`；`env.max_episode_steps` → `env.get_wrapper_attr('max_episode_steps')`（适配 Gymnasium 1.4.0）。
+  - `src/tdmpc2/tdmpc2/common/logger.py`：`enable_wandb=false` 时保留 `save_video` 并通过 `imageio.mimsave` 导出本地 `eval_video/<step>.mp4`；若 `episode_success` 存在则同步写入 `eval.csv`。
+- **单步与渲染校验**（`mujoco==3.3.0`, `metaworld==3.1.2`, `MUJOCO_GL=egl`）：`mw-reach` 与 `mw-door-open` 均为 `obs_shape={'state': (39,)}`、`act_dim=4`、`ep_len=100`、`seed_steps=1000`、`render=(384, 384, 3) uint8 [0, 255]`，第 100 步正确触发 `done=True`。
+- **端到端 Smoke Test（`compile=false`）**：
+  - 命令：`MUJOCO_GL=egl .venv/bin/python src/tdmpc2/tdmpc2/train.py task=mw-reach obs=state steps=1500 eval_freq=1000 eval_episodes=1 enable_wandb=false save_video=true save_agent=true compile=false seed=1 exp_name=smoke_mw_reach`
+  - 结果：**通过**，`exit code 0`，墙钟耗时 `40.934s`（trainer `elapsed_time` `36s`）；生成 `logs/mw-reach/1/smoke_mw_reach/eval.csv`（含 `step,episode_reward,episode_success`）、`models/final.pt`（`42M`）、`eval_video/0.mp4`（`133K`，101 帧 `384x384`）、`eval_video/1000.mp4`（`146K`，101 帧 `384x384`）。
+- **`torch.compile` 探测（`compile=true`）**：
+  - 命令：`MUJOCO_GL=egl .venv/bin/python src/tdmpc2/tdmpc2/train.py task=mw-reach obs=state steps=1200 eval_freq=1200 eval_episodes=1 enable_wandb=false save_video=false save_agent=false compile=true seed=1 exp_name=smoke_mw_reach_compile`
+  - 结果：**RTX 5060（`sm_120`）上可运行无崩溃**，`exit code 0`，但墙钟耗时 **`3m21.442s`**（trainer `elapsed_time` `3m10s`），较 `compile=false` 慢约 5 倍；日志出现 `Not enough SMs to use max_autotune_gemm mode`、`skipping cudagraphs due to cpu device (output)` 及多次 `torch._dynamo` recompile（`t0`、`eval_mode`、`tensordict` `grad_mode`、`optimizer`）。
+- **稳态 microbenchmark（未设置 `torch.set_float32_matmul_precision('high')`，`mw-reach`，100 次 `update` + 100 次 `act`）**：
+  - `compile=false`：`update=1.66s`（`16.6ms/upd`），`act=1.90s`（`19.0ms/act`），合计 **`3.56s/100步`**，PyTorch `peak_alloc=187.6MB`。
+  - `compile=true`（预热后）：`update=1.37s`（`13.7ms/upd`），`act=1.63s`（`16.3ms/act`），合计 **`3.00s/100步`**，PyTorch `peak_alloc=178.0MB`。
+  - 结论：`train.py` 已开启 TF32（`set_float32_matmul_precision('high')`），实测 `compile=false` 稳态速度已达 `~3.0s/100步`（如 `smoke_mw_reach` 中 `I:1100→1500` 每 100 步 `3s`），且无 ~160s 编译预热开销与 dynamo 重编译风险，因此**正式基线统一选用 `compile=false`**。
+
+### 5.4 尚未验证项
+- 尚未验证 ManiSkill3 / SAPIEN 的 Vulkan 渲染（当前仅验证了 `libvulkan.so.1` 存在，未在 Python 侧实测）。
+- 首批单 seed（`seed=1`）50k 步基线（`mw-reach`、`mw-door-open`）已完成并记录于 [experiments/baseline-tdmpc2.md](baseline-tdmpc2.md)；多 seed（`>= 3`）统计与更高难度任务（`mw-drawer-open`、`mw-push`、`mw-pick-place`）尚待运行。
+
+---
+
+## 6. 结合实测硬件的主攻基线对比与推荐
+
+按 `HANDOFF.md` 第 2 节保底原则，本机实测为 **RTX 5060 Laptop 8 GB VRAM + 30 GiB RAM + 53 GB 可用磁盘**，属于**单卡 8 GB 保底档位**，排除方向 C（`V-JEPA 2-AC` / `IRASim`，需 24 GB+ 显存），在 **方向 B（`TD-MPC2`）** 与 **方向 A（`DINO-WM`）** 中二选一。
+
+已于 `2026-12-28` 核查两个官方仓库的 README、依赖文件与 `env/` 目录，对比如下：
+
+| 维度 | 方向 B：`TD-MPC2`（`nicklashansen/tdmpc2`） | 方向 A：`DINO-WM`（`gaoyuezhou/dino_wm`） |
+| --- | --- | --- |
+| 官方环境适配 | `docker/environment.yaml` 已更新为 **`python=3.11` + `torch==2.7.1` + `mujoco 3.x` + `gymnasium`**，与本机 `.venv` 高度对齐 | `environment.yaml` 为 **`python=3.9.19`** 旧环境，且 README 仍包含旧版 `mujoco210` / `PyFleX` Docker 说明 |
+| 硬件需求（官方说明） | 单任务在线 RL 推荐 `≥ 8 GB VRAM`、`≥ 12 GB RAM`（完全匹配本机 `8 GB / 30 GiB`） | 冻结 DINOv2 骨干后仅训练轻量潜空间预测器，8 GB 显存可跑，但需注意 batch size 与图像分辨率 |
+| **3D 机械臂环境支持** | **直接覆盖** Meta-World / ManiSkill2 / MyoSuite 等 3D 机械臂/灵巧手操作基准，支持 `state` 与 `rgb` 观测 | 官方 `env/` 仅含 `pointmaze`、`pusht`（2D）、`wall`、`deformable_env`（需 Docker+PyFleX），**不含开箱即用的 3D 机械臂环境** |
+| 数据与磁盘压力（剩余 `53G`） | 在线 RL **无需下载数十 GB 离线数据集**，磁盘压力小 | 依赖从 OSF 下载离线轨迹数据集；若扩展至 3D 机械臂需自行采集/适配数据集 |
+| 后续工程风险 | 旧版 Meta-World / ManiSkill2 适配分支依赖 `gym==0.21.0` / `mujoco-py`；若选用将优先评估现代 Farama `metaworld`（基于 `mujoco>=3` + `gymnasium`）或 `ManiSkill3` / Gymnasium MuJoCo 适配 | 需先在 2D Push-T 完成复现，再自行构建 3D 机械臂（MuJoCo / Meta-World）数据采集与规划封装，额外工作量较大 |
+| 学术故事与创新空间 | 经典强基线，样本效率曲线与多任务/消融指标非常清晰；可围绕动力学一致性/接触正则、视觉+本体融合或少量演示冷启动做改进 | 非常贴合 2025–2026 前沿（无解码器冻结视觉表征 + 零样本测试时 CEM 规划）；可做本体感知融合、CEM/MPPI 效率改进或骨干鲁棒性对比 |
+
+### 最终选型（已锁定）
+- **已锁定：方向 B（`TD-MPC2` + 现代 `Meta-World v3`）**。
+- 选型理由：在本机 `8 GB VRAM + 53 GB 可用磁盘 + Python 3.11 + torch 2.7.1+cu128` 条件下，它对 **3D 机械臂操作课题**的开箱适配度最高、磁盘负担最小、在线复现闭环最稳健。
+- **当前状态**：`src/tdmpc2` 已克隆（commit `332f19e4aba4bffe2dc736f45ea7f7bdc585903a`）并完成 `Meta-World v3` 适配与 smoke test；`compile=false` 作为正式基线默认配置，首批基线训练记录于 [experiments/baseline-tdmpc2.md](baseline-tdmpc2.md)。
+- **对比备选：方向 A（`DINO-WM`）**。保留在综述与开题报告对比范式中，作为「冻结预训练视觉表征 + 零样本测试时 CEM 规划」的参照系。

@@ -13,17 +13,27 @@
 ### 状态清单（严格区分已完成与未完成）
 
 - **已完成**：
-  - 建立纯 ASCII 无空格项目目录：`world-model-robot-arm/`（当前位于 `C:\Users\PtP\pt-program\world-model-robot-arm`）。
+  - 建立纯 ASCII 无空格项目目录：`world-model-robot-arm/`（Ubuntu 实测路径：`/home/ptp/world-model-robot-arm`；初始化于 Windows `C:\Users\PtP\pt-program\world-model-robot-arm`）。
   - 编写领域文献综述与仿真基准对比：[docs/01-literature-survey.md](docs/01-literature-survey.md)。
   - 编写三条毕设切入方向与实验设计原则：[docs/02-thesis-directions-and-plan.md](docs/02-thesis-directions-and-plan.md)。
   - 整理已核实 arXiv 编号与官方仓库的分级精读清单：[papers/reading-list.md](papers/reading-list.md)。
   - 配置 `.gitignore`、仓库说明 `README.md`、Codex 根级指令 `AGENTS.md` 与本交接文档 `HANDOFF.md`。
   - 初始化 Git 仓库并推送至 GitHub 公开仓库 `https://github.com/PtPPPPP/world-model-robot-arm`（`main` 分支）。
-- **未完成 / 待 Codex 在 Ubuntu 接手**：
-  - 尚未最终拍板主攻基线（默认在方向 A `DINO-WM` 与方向 B `TD-MPC2` 中二选一）。
-  - 尚未在 Ubuntu 侧实测硬件与搭建 Python 3.10 / 3.11 隔离环境。
-  - 尚未安装 MuJoCo / SAPIEN / PyTorch 等仿真与训练依赖。
-  - 尚未克隆或运行任何开源基线仓库，无任何实验指标或训练结果。
+  - 在 Ubuntu 完成首轮硬件与渲染后端实测，结果已记录至 [experiments/env-info.md](experiments/env-info.md)。
+  - 锁定主攻基线为 **方向 B：`TD-MPC2` + 现代 `Meta-World` v3**（`nicklashansen/tdmpc2` commit `332f19e4aba4bffe2dc736f45ea7f7bdc585903a` 克隆至 `src/tdmpc2`）。
+  - 使用 `uv 0.14.0` 搭建项目内 Python `3.11.18` 隔离环境 `.venv/`（`torch==2.7.1+cu128`、`torchvision==0.22.1+cu128`、`mujoco==3.3.0`、`gymnasium==1.4.0`、`metaworld==3.1.2`、`numpy==1.26.4`、`tensordict==0.8.3`、`torchrl==0.8.1`、`pandas==2.0.3` 等），已验证 RTX 5060（`sm_120`）CUDA 张量计算与 `MUJOCO_GL=egl` 无头渲染可用。
+  - 完成 `src/tdmpc2` 最小化 Meta-World v3 适配（仅改 3 个文件，`+37/-23` 行：`tdmpc2/envs/metaworld.py`、`tdmpc2/envs/__init__.py`、`tdmpc2/common/logger.py`），跑通 `mw-reach` smoke test（`compile=false`）与 `compile=true` 兼容探测（实测可用但存在大量 dynamo recompile 与 `Not enough SMs` 警告，当前正式基线选用 `compile=false`）。
+  - 完成首批两个 3D 机械臂任务的 `seed=1` 基线复现（50k 步、纯仿真、峰值显存 ~609–619 MiB），完整记录与 `eval.csv` 摘要见 [experiments/baseline-tdmpc2.md](experiments/baseline-tdmpc2.md)：
+    - `mw-reach`：`20k–45k` 步连续 6 次成功率 `1.0`（最高奖励 `1869.76`），`50k` 步 `1806.43 / 0.8`（耗时 `1790s`）。
+    - `mw-door-open`：`15k` 步达 `1417.77 / 1.0`，`20k` 步回落至 `600.20 / 0.2`，`25k–50k` 步在 `0.5–0.7` 区间波动（`50k` 步 `1241.32 / 0.7`，耗时 `1658s`）。
+  - 完成 4 篇 Tier 1 核心论文精读笔记（[papers/notes/td-mpc2.md](papers/notes/td-mpc2.md)、[papers/notes/dino-wm.md](papers/notes/dino-wm.md)、[papers/notes/dreamerv3.md](papers/notes/dreamerv3.md)、[papers/notes/daydreamer.md](papers/notes/daydreamer.md)），并已更新 [papers/reading-list.md](papers/reading-list.md) 勾选状态。
+  - 完成基于 `src/tdmpc2` 源码的 2 个正交改进方案设计稿（`UA-MPPI` 与 `Simplicial Geometry-Aware Dynamics Consistency`）：[papers/notes/td-mpc2-improvements.md](papers/notes/td-mpc2-improvements.md)。
+  - 完成本科开题报告大纲初稿：[docs/03-proposal-outline.md](docs/03-proposal-outline.md)（已对齐 2 个改进方案、分层 Meta-World v3 实验设计与纯仿真边界）。
+  - 上述代码 diff、原始 `eval.csv`/日志/产物、论文笔记源码映射与开题大纲均已通过 Swarm 独立只读核查（PASS）。
+- **未完成 / 下一阶段任务**：
+  - 扩展其余分层 Meta-World v3 代表性任务（`mw-drawer-open`、`mw-push`、`mw-pick-place`）并补齐正式多 seed（`≥ 3` 个 seed）均值 ± 标准差统计。
+  - 基于 `papers/notes/td-mpc2-improvements.md` 实现 2 个正交改进模块（可优先从零重训快筛的 **UA-MPPI** 切入验证 `mw-door-open` 波动问题），完成 `E0–E3` 主对比与消融实验。
+  - 补充 Tier 2 文献精读笔记，并将 `docs/03-proposal-outline.md` 中早期状态快照与实测基线进展同步更新，补充训练曲线与失败案例可视化素材至 `assets/`。
 
 ---
 
@@ -35,7 +45,8 @@
 | **学历阶段** | 已确定 | **本科毕业设计**（优先保证完整可复现闭环、可视化直观、消融清晰） |
 | **后续工作流** | 已确定 | 迁移至 **Ubuntu** 环境，后续交由 **Codex** 继续研究与开发 |
 | **实验载体** | 待定 | 暂不确定是否有真机机械臂 → **默认按纯仿真保底设计**；若后续学校/实验室提供真机，再扩展实机验证章节（严格区分仿真与真机结论） |
-| **Ubuntu GPU / 显存** | 待定 | Windows 侧已实测为 `NVIDIA GeForce RTX 5060 Laptop GPU`（`8151 MiB` / ~8 GB VRAM，Driver `621.47`），暂不确定 Ubuntu 是同机双系统/WSL2 还是独立工作站 → **迁入 Ubuntu 后必须先重新实测 `nvidia-smi`** |
+| **主攻基线** | 已确定 | **方向 B：`TD-MPC2` + 现代 `Meta-World` v3**（`src/tdmpc2`，`compile=false` 跑通首批 50k 步 `seed=1` 基线） |
+| **Ubuntu GPU / 显存** | 已实测 | `Ubuntu 24.04.5 LTS`（内核 `7.0.0-56-generic`）、CPU `Intel Core Ultra 5 225H`（14 核）、RAM `30 GiB`、`/` 总计 `295G`（安装 `TD-MPC2`/`metaworld` 并跑完首批基线后剩余 **`53G`** / `82%`）；GPU `NVIDIA GeForce RTX 5060 Laptop GPU`（**`8151 MiB`**、`sm_120`、Driver `595.112.07`、Driver CUDA `13.2`、无系统 `nvcc`），详情见 [experiments/env-info.md](experiments/env-info.md) |
 | **开题 / 中期 / 答辩时间** | 待定 | 暂未确定具体日期 → 按标准 12–16 周本科毕设节奏预留模块化里程碑 |
 
 ### 默认推进决策规则（本科毕设保底策略）
