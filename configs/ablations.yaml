@@ -1,0 +1,40 @@
+# 消融与改进变体注册表（骨架占位）
+# 说明：具体改进方法、超参数与代码挂接细节待用户后续确认后再填入 hydra_overrides / hooks。
+# 可选设计参考：papers/notes/td-mpc2-improvements.md
+
+variants:
+  baseline:
+    description: "原始 TD-MPC2 基线（未开启任何扩展钩子）"
+    exp_prefix: "baseline"
+    hooks:
+      planner: "identity"
+      dynamics: "identity"
+      perturbation: "none"
+    hydra_overrides: []
+
+  variant_a:
+    description: "规划侧扩展占位（如不确定性感知悲观价值聚合 / 规划器调整）"
+    exp_prefix: "varA"
+    hooks:
+      planner: "identity"     # 待实现并注册后替换
+      dynamics: "identity"
+      perturbation: "none"
+    hydra_overrides: []
+
+  variant_b:
+    description: "动力学/表征侧扩展占位（如一致性正则 / 差分转移约束）"
+    exp_prefix: "varB"
+    hooks:
+      planner: "identity"
+      dynamics: "identity"    # 待实现并注册后替换
+      perturbation: "none"
+    hydra_overrides: []
+
+  variant_ab:
+    description: "规划侧 + 动力学侧组合消融占位"
+    exp_prefix: "varAB"
+    hooks:
+      planner: "identity"
+      dynamics: "identity"
+      perturbation: "none"
+    hydra_overrides: []

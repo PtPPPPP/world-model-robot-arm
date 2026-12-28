@@ -1,0 +1,38 @@
+# Meta-World v3 分层 3D 机械臂操作任务清单（均已核验存在于 metaworld==3.1.2）
+# 后续可根据实验进度与算力预算增删任务或调整 recommended_steps。
+
+tasks:
+  mw-reach:
+    tier: basic
+    category: "基础到达（无接触）"
+    recommended_steps: 50000
+    status: "baseline_seed1_done"
+    notes: "首批基线已跑通（seed=1，见 experiments/baseline-tdmpc2.md）"
+
+  mw-door-open:
+    tier: articulated
+    category: "铰接体操作"
+    recommended_steps: 50000
+    status: "baseline_seed1_done"
+    notes: "首批基线已跑通（seed=1，15k 达 1.0 后在 0.5–0.7 波动）"
+
+  mw-drawer-open:
+    tier: articulated
+    category: "铰接体操作"
+    recommended_steps: 100000
+    status: "planned"
+    notes: "抽屉拉出，待用户确认步数与实验批次"
+
+  mw-push:
+    tier: contact
+    category: "接触推动"
+    recommended_steps: 100000
+    status: "planned"
+    notes: "非抓取接触推进，对动力学建模误差敏感"
+
+  mw-pick-place:
+    tier: contact
+    category: "抓取与放置"
+    recommended_steps: 100000
+    status: "planned"
+    notes: "高难度接触与长时程操作"

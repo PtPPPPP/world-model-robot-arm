@@ -29,6 +29,12 @@
   - 完成 4 篇 Tier 1 核心论文精读笔记（[papers/notes/td-mpc2.md](papers/notes/td-mpc2.md)、[papers/notes/dino-wm.md](papers/notes/dino-wm.md)、[papers/notes/dreamerv3.md](papers/notes/dreamerv3.md)、[papers/notes/daydreamer.md](papers/notes/daydreamer.md)），并已更新 [papers/reading-list.md](papers/reading-list.md) 勾选状态。
   - 完成基于 `src/tdmpc2` 源码的 2 个正交改进方案设计稿（`UA-MPPI` 与 `Simplicial Geometry-Aware Dynamics Consistency`）：[papers/notes/td-mpc2-improvements.md](papers/notes/td-mpc2-improvements.md)。
   - 完成本科开题报告大纲初稿：[docs/03-proposal-outline.md](docs/03-proposal-outline.md)（已对齐 2 个改进方案、分层 Meta-World v3 实验设计与纯仿真边界）。
+  - 搭建模块化毕设工程与论文框架（不改动 `src/tdmpc2/` 内核，具体改进细节待用户拍板）：
+    - 配置层：`configs/base.yaml`、`configs/tasks.yaml`、`configs/ablations.yaml`
+    - 可插拔框架包：`src/wm_robot/`（`paths.py`、`metrics.py`、`plotting.py` 与 `hooks/` 接口骨架）
+    - 统一脚本入口：`scripts/setup_tdmpc2.sh`、`scripts/run_train.py`、`scripts/run_eval.py`、`scripts/summarize_results.py`（均已通过语法与 `--dry-run` 验证）
+    - 模板与论文骨架：`experiments/templates/experiment-record.md`、`docs/thesis/00-outline.md`、`assets/README.md`
+    - 已基于本地真实基线 `eval.csv` 自动生成首张汇总曲线图：[assets/figures/baseline_learning_curves.png](assets/figures/baseline_learning_curves.png)。
   - 上述代码 diff、原始 `eval.csv`/日志/产物、论文笔记源码映射与开题大纲均已通过 Swarm 独立只读核查（PASS）。
 - **未完成 / 下一阶段任务**：
   - 扩展其余分层 Meta-World v3 代表性任务（`mw-drawer-open`、`mw-push`、`mw-pick-place`）并补齐正式多 seed（`≥ 3` 个 seed）均值 ± 标准差统计。

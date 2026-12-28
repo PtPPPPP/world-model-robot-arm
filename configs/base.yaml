@@ -1,0 +1,18 @@
+# 通用训练与运行默认配置（基于 Ubuntu 24.04 + RTX 5060 8GB 实测验证）
+# 具体实验超参与改进细节后续按需通过 CLI 或 configs/ablations.yaml 覆盖。
+
+env:
+  MUJOCO_GL: egl
+
+tdmpc2:
+  obs: state
+  compile: false          # RTX 5060 (sm_120) 下 compile=true 存在大量 recompile 警告，默认关闭
+  enable_wandb: false     # 离线本地记录 eval.csv、models/final.pt 与 eval_video/*.mp4
+  save_video: true
+  save_agent: true
+  steps: 50000
+  eval_freq: 5000
+  eval_episodes: 10
+  seed: 1
+
+default_seeds: [1, 2, 3]
