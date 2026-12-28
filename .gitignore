@@ -49,3 +49,17 @@ Thumbs.db
 
 # 第三方上游克隆仓库（补丁保存在 src/patches/）
 src/tdmpc2/
+
+# LaTeX 编译中间产物（保留 thesis/draft-thesis.pdf 成品）
+thesis/main.aux
+thesis/main.bbl
+thesis/main.blg
+thesis/main.log
+thesis/main.out
+thesis/main.toc
+thesis/main.pdf
+thesis/main.xdv
+thesis/references.bib
+*.fdb_latexmk
+*.fls
+*.synctex.gz

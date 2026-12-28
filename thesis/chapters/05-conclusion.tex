@@ -1,0 +1,39 @@
+\chapter{总结与展望}
+\label{ch:conclusion}
+
+\section{阶段工作总结}
+\label{sec:conc-summary}
+
+围绕本科毕业设计课题「世界模型在机械臂操作中的应用」，本文在单卡消费级算力（RTX 5060 Laptop 8\,GB VRAM）与磁盘受限（根分区可用 53\,G）的现实约束下，完成了从文献调研、技术选型、现代仿真适配、基线复现到论文工程搭建的阶段性闭环。严格区分「已完成实测」「已完成设计稿」与「待执行实验」，主要工作总结如下：
+
+\begin{enumerate}
+  \item \textbf{系统文献综述与参考文献建库（已完成）}：完成了 59 篇高质量文献的实时核验与规范建库（57 篇经 \texttt{export.arxiv.org} API 逐条核验 + 2 篇 IEEE DOI），系统梳理了重建式 RSSM、无解码器隐空间 TD-MPC 家族、预训练表征 JEPA/DINO 系以及视频生成与世界-动作模型四大范式演进；完成了 8 篇核心论文精读笔记、主流机械臂仿真引擎/基准对比以及「视觉质量 vs.\ 物理可执行性鸿沟」评测体系综述。
+  \item \textbf{基线选型与 \texttt{Meta-World v3} 最小适配（已完成并验证）}：结合硬件与任务特点锁定方向~B（\texttt{TD-MPC2}~\cite{hansen2024tdmpc2} + \texttt{Meta-World v3}~\cite{mclean2025metaworldplus}），基于官方 commit \texttt{332f19e4} 完成 3 文件最小补丁适配（\texttt{src/patches/tdmpc2-metaworld-v3.patch}，\texttt{+37/-23} 行），打通 \texttt{mujoco==3.3.0}、\texttt{gymnasium==1.4.0}、\texttt{metaworld==3.1.2} 无头渲染、本地视频导出与 \texttt{episode\_success} 日志记录链路。
+  \item \textbf{首批基线复现与失效模式诊断（已完成单 \texttt{seed=1}，纯仿真）}：经 \texttt{torch.compile} 探测与稳态微基准测试确立 \texttt{compile=false} 执行策略，完成了 \texttt{mw-reach} 与 \texttt{mw-door-open} 两个代表性 3D 机械臂任务的 50k 步基线训练（墙钟耗时分别为 1790\,s 与 1658\,s，GPU 整卡显存峰值仅 609--619\,MiB，\texttt{logs/} 仅 127\,M），并如实定位了 \texttt{mw-door-open} 中段骤降（15k 步 $1.0 \to$ 20k 步 $0.2$）与奖励—成功率脱节（45k 步最高回报 1530.63 但成功率仅 0.5）等关键现象。
+  \item \textbf{正交改进方案设计与解耦工程框架（设计稿已完成，待编码与实测）}：面向上述接触操作失效现象，基于 \texttt{TD-MPC2} 真实源码提出了不确定性感知悲观 MPPI 规划（UA-MPPI）与单纯形几何感知动力学一致性正则两项正交改进框架，并预留了 \texttt{configs/} 与 \texttt{src/wm\_robot/hooks/} 解耦挂接点及 \texttt{E0--E3} 正交消融实验设计；目前改进代码尚未合入 \texttt{src/tdmpc2/}，亦无对应实验指标。
+\end{enumerate}
+
+\section{局限性分析}
+\label{sec:conc-limits}
+
+本着严谨的学术原则，必须明确指出当前阶段研究的以下客观局限：
+
+\begin{itemize}
+  \item \textbf{纯仿真验证边界（无真机部署）}：全部实验均在 MuJoCo 刚体接触仿真环境中运行，未在实体机械臂上验证控制频率、传感噪声、通信延迟与物理摩擦差异，因此所有结论均不直接外推至 Sim-to-Real 真机性能。
+  \item \textbf{单种子统计限制}：当前正式基线仅完成 \texttt{seed=1}（每评估点 10 回合），尚未具备多种子（$\ge 3$）均值 $\pm$ 标准差所需的统计显著性，单次曲线起伏（如 \texttt{mw-reach} 末步 0.8 或 \texttt{mw-door-open} 20k 步 0.2）不能单独用于宣称确定性规律。
+  \item \textbf{状态观测与单一机械臂范围}：现有实验采用低维本体与物体状态观测（\texttt{obs=state}，39 维），回避了真实视觉中的自遮挡、光照变化与背景干扰；\texttt{Meta-World v3} 仅包含 Sawyer 单臂桌面刚体/铰接体场景，不涉及双臂协调（如 RoboTwin~2.0~\cite{chen2025robotwin2}）或可形变物体（如 ManiSkill3~\cite{tao2024maniskill3} 部分任务）。
+  \item \textbf{版本与奖励口径约束}：本文使用现代 \texttt{Meta-World v3}（\texttt{metaworld==3.1.2}）API 与 \texttt{mujoco==3.3.0}，与早期文献常见的 \texttt{v2} 接口存在版本差异，横向比较须以同环境自复现基线为准；且密集塑形奖励可能导致奖励与物理成功率脱节。
+  \item \textbf{算力串行约束}：单卡 50k 步耗时约 27--30 分钟，完整多任务多种子矩阵需要合理的分批调度与最佳 checkpoint 保存策略。
+\end{itemize}
+
+\section{未来工作展望}
+\label{sec:conc-future}
+
+围绕本科毕业设计的最终交付目标，后续工作将按以下优先级稳步推进：
+
+\begin{enumerate}
+  \item \textbf{补齐多种子与全梯队基线}：在 \texttt{mw-reach} 与 \texttt{mw-door-open} 上补充 \texttt{seed=2,3}，并扩展 \texttt{mw-drawer-open}、\texttt{mw-push} 与 \texttt{mw-pick-place} 三个中高难度任务；同时最小化补充 \texttt{best.pt} 最佳模型保存机制，避免类似末步回落带来的评估偏差。
+  \item \textbf{实现并验证两项正交改进（\texttt{E0--E3} 消融）}：优先在不重训基线 checkpoint 的前提下开展 UA-MPPI（参数 $\beta$ 扫描）零重训快速筛选，随后实现单纯形分组 KL/SKL 与差分转移 $\Delta z_t$ 正则，完成完整 $2\times 2$ 正交消融、开环潜空间漂移误差诊断与规划延迟开销分析。
+  \item \textbf{受控扰动与鲁棒性评测}：启用 \texttt{src/wm\_robot/hooks/env\_perturb.py} 封装接口，系统评测状态观测高斯噪声、动作扰动与初始位姿偏移下的成功率保持率，检验模型改进是否真正提升泛化稳定性。
+  \item \textbf{视觉观测与跨基准拓展（视周期余量选做）}：在状态基线与消融闭环稳固后，可视算力与时间余量探索 \texttt{TD-MPC2} 的视觉像素观测分支，或在实测 Vulkan 渲染可用的前提下于 ManiSkill3~\cite{tao2024maniskill3} 轻量子任务上做跨引擎验证；若后续获得实体机械臂条件，再严格分离地补充小规模真机迁移测试章节。
+\end{enumerate}

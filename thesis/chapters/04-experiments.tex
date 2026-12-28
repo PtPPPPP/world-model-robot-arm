@@ -1,0 +1,196 @@
+\chapter{实验验证与分析}
+\label{ch:experiments}
+
+本章围绕方向~B（\texttt{TD-MPC2}~\cite{hansen2024tdmpc2} + 现代 \texttt{Meta-World v3}~\cite{yu2019metaworld,mclean2025metaworldplus}）展开工程验证与首批基线复现实验。需要严格声明的是：\textbf{本章所有实测结论均限定于 MuJoCo 纯仿真环境（无真机部署）}；当前已完成 \texttt{mw-reach} 与 \texttt{mw-door-open} 两个代表性任务的单种子（\texttt{seed=1}、$50{,}000$ 步）正式基线复现与两类工程验证，其余任务、多种子统计与改进模块消融实验仍处于待执行阶段，在表格中统一标注为 \pending{}，严禁任何未经实测的数值填充。
+
+\section{实验环境与 Meta-World v3 仿真基准设置}
+\label{sec:exp-setup}
+
+\subsection{软硬件环境}
+
+本课题所有实验均在同一台本地 Ubuntu 研究主机上串行执行，具体软硬件实测参数如表~\ref{tab:env-spec} 所示。表~\ref{tab:env-spec} 中 \texttt{mujoco==3.3.0} 与 \texttt{gymnasium==1.4.0} 系为适配 \texttt{metaworld==3.1.2} 的现代 API 所锁定；对照上游 \texttt{src/tdmpc2} 的 \texttt{docker/environment.yaml}（指定 \texttt{mujoco==3.1.2} 与 \texttt{gymnasium==0.29.1}），本项目已通过 \texttt{uv pip check}（检查 89 个包，零依赖冲突）确认环境一致性，并采用 \texttt{src/patches/tdmpc2-metaworld-v3.patch} 实现最小侵入适配（3 个文件，\texttt{+37/-23} 行）。
+
+\begin{table}[htbp]
+  \centering
+  \caption{实验主机硬件与核心软件环境实测配置}
+  \label{tab:env-spec}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l X@{}}
+    \toprule
+    \textbf{配置维度} & \textbf{本机实测参数} \\
+    \midrule
+    操作系统与内核 & Ubuntu 24.04.5 LTS（\texttt{noble}），内核 \texttt{7.0.0-56-generic}（\texttt{x86\_64}） \\
+    处理器与内存 & Intel Core Ultra 5 225H（14 逻辑核），内存 30\,GiB（Swap 23\,GiB） \\
+    显卡与算力架构 & NVIDIA GeForce RTX 5060 Laptop GPU，显存 8151\,MiB，Blackwell（\texttt{sm\_120}） \\
+    驱动与 CUDA & Driver \texttt{595.112.07}，Driver CUDA \texttt{13.2}；PyTorch 内置 \texttt{cu128} 运行时（无系统 \texttt{nvcc}） \\
+    磁盘剩余空间 & 根分区 \texttt{/} 总计 295\,G，已用 227\,G / 可用 53\,G（82\%）；\texttt{.venv} 7.0\,G，\texttt{logs/} 127\,M \\
+    Python 与核心库 & CPython 3.11.18；\texttt{torch==2.7.1+cu128}，\texttt{triton==3.3.1}，\texttt{numpy==1.26.4} \\
+    仿真与渲染后端 & \texttt{mujoco==3.3.0}，\texttt{gymnasium==1.4.0}，\texttt{metaworld==3.1.2}，\texttt{MUJOCO\_GL=egl} \\
+    框架与日志依赖 & \texttt{tensordict==0.8.3}，\texttt{torchrl==0.8.1}，\texttt{pandas==2.0.3}，\texttt{hydra-core==1.3.8}，\texttt{imageio==2.39.0} \\
+    基线代码版本 & \texttt{nicklashansen/tdmpc2} commit \texttt{332f19e4}\allowbreak\texttt{aba4bffe2dc736f45ea7f7bdc585903a} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{分层任务设计与核心超参数}
+
+参考 \texttt{configs/tasks.yaml} 的分层原则，本文在 \texttt{Meta-World v3}（Sawyer 单臂桌面环境，状态观测维度 $39$、连续动作维度 $4$、动作重复次数 \texttt{action repeat=2}、每回合上限 $100$ 个封装步即等效 $200$ 个 MuJoCo 步）上规划了由易到难的 5 个代表性 3D 机械臂操作任务，如表~\ref{tab:task-tiers} 所示。上述 5 个任务均已核验存在于 \texttt{metaworld==3.1.2} 的 \texttt{ALL\_V3\_ENVIRONMENTS\_GOAL\_OBSERVABLE} 字典中。
+
+\begin{table}[htbp]
+  \centering
+  \caption{Meta-World v3 分层 3D 机械臂操作任务清单}
+  \label{tab:task-tiers}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}l l X r c@{}}
+    \toprule
+    \textbf{任务标识} & \textbf{难度层级} & \textbf{物理交互类型} & \textbf{建议步数} & \textbf{当前状态} \\
+    \midrule
+    \texttt{mw-reach} & 基础层 & 无接触末端到达 & $50{,}000$ & 首批 \texttt{seed=1} 完成 \\
+    \texttt{mw-door-open} & 铰接体层 & 拉门把手并旋转门体 & $50{,}000$ & 首批 \texttt{seed=1} 完成 \\
+    \texttt{mw-drawer-open} & 铰接体层 & 滑动导轨抽屉拉出 & $100{,}000$ & \pending{} \\
+    \texttt{mw-push} & 接触层 & 非抓取刚体推动 & $100{,}000$ & \pending{} \\
+    \texttt{mw-pick-place} & 接触长程层 & 抓取、抬升与精准放置 & $100{,}000$ & \pending{} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+首批正式基线沿用 \texttt{src/tdmpc2/tdmpc2/config.yaml} 默认超参数：模型可学习参数量 $4{,}955{,}238$，潜空间维度 $512$（\texttt{simnorm\_dim=8}，即 $64\times 8$ 单纯形分组），Q 网络集成规模 \texttt{num\_q=5}，离散分布区间 \texttt{num\_bins=101}、$v_{\min}=-10$、$v_{\max}=+10$，折扣因子 $\gamma=0.95$（由回合长度 $100$ 派生），预热随机交互 \texttt{seed\_steps=1000}，批量大小 $256$，学习率 $3\times 10^{-4}$（编码器缩放 $0.3$），损失权重 \texttt{consistency\_coef=20}、\texttt{reward\_coef=0.1}、\texttt{value\_coef=0.1}、$\rho=0.5$，规划参数 \texttt{horizon=3}、\texttt{iterations=6}、\texttt{num\_samples=512}、\texttt{num\_elites=64}、\texttt{num\_pi\_trajs=24}、温度系数 $0.5$。所有运行均关闭 W\&B（\texttt{enable\_wandb=false}）并开启本地评估视频与模型导出（\texttt{save\_video=true}、\texttt{save\_agent=true}）。
+
+\section{工程连通性验证与 \texttt{torch.compile} 实测分析}
+\label{sec:exp-smoke}
+
+在启动正式基线训练之前，本文先后执行了 \texttt{mw-reach} 端到端 smoke test、\texttt{torch.compile} 兼容性探测、稳态微基准测试及独立复测，以验证渲染、训练、保存闭环并确定最优执行配置。需要特别强调：\textbf{本节 smoke test 仅用于工程连通性验证，不作为算法性能结论}。
+
+\begin{table}[htbp]
+  \centering
+  \caption{Smoke test 与 \texttt{torch.compile} 探测实测结果（\texttt{task=mw-reach, seed=1}）}
+  \label{tab:smoke-compile}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l c r r r X@{}}
+    \toprule
+    \textbf{实验名} & \textbf{\texttt{compile}} & \textbf{步数} & \textbf{墙钟耗时} & \textbf{Trainer \texttt{T}} & \textbf{\texttt{eval.csv} 原始值（步 / 奖励 / 成功率）} \\
+    \midrule
+    \texttt{smoke\_mw\_reach} & \texttt{false} & $1{,}500$ & 40.934\,s & \texttt{0:00:36} & 0 / 121.02 / 0.0；1000 / 146.00 / 0.0 \\
+    \texttt{smoke\_mw\_reach\_compile} & \texttt{true} & $1{,}200$ & 3\,m\,21.442\,s & \texttt{0:03:10} & 0 / 129.91 / 0.0；1200 / 308.80 / 0.0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{产物完整性}：\texttt{smoke\_mw\_reach} 顺利生成 \texttt{eval.csv}（93\,B）、\texttt{models/final.pt}（42\,M）及 \texttt{eval\_video/\{0,1000\}.mp4}（133\,K / 146\,K，均为 101 帧 $384\times 384\times 3$ \texttt{uint8} 图像，像素范围 $[0,255]$）。
+  \item \textbf{\texttt{torch.compile} 选型依据}：尽管 \texttt{compile=true} 在 RTX 5060（\texttt{sm\_120}）上可无崩溃运行，但其日志出现 \texttt{Not enough SMs to use max\_autotune\_gemm mode}、\texttt{skipping cudagraphs due to cpu device (output)} 及多次 \texttt{torch.\_dynamo} 重编译（涉及 \texttt{t0}、\texttt{eval\_mode}、\texttt{tensordict} \texttt{grad\_mode} 与优化器封装），致使 $1{,}200$ 步总耗时较 \texttt{compile=false}（$1{,}500$ 步）慢约 $5$ 倍。
+  \item \textbf{稳态 microbenchmark}（未显式启用 TF32，100 次 \texttt{update} + 100 次 \texttt{act}）：\texttt{compile=false} 下 \texttt{update=1.66\,s}（16.6\,ms/upd）、\texttt{act=1.90\,s}（19.0\,ms/act），合计 3.56\,s/100 步（PyTorch \texttt{peak\_alloc=187.6\,MB}）；预热后的 \texttt{compile=true} 合计 3.00\,s/100 步（\texttt{update=1.37\,s}、\texttt{act=1.63\,s}，\texttt{peak\_alloc=178.0\,MB}）。由于 \texttt{train.py} 已默认启用 TF32（\texttt{set\_float32\_matmul\_precision('high')}），\texttt{compile=false} 在正式训练中稳态速度已达约 $3.0$\,s/100 步且无约 $160$\,s 编译预热开销，故所有正式基线统一采用 \texttt{compile=false}。
+  \item \textbf{独立复测验证}：在保持同一 \texttt{.venv}（零包改动）的前提下，以 \texttt{eval\_freq=1500} 额外复跑两轮独立 smoke test（后缀 \texttt{1840} 与 \texttt{1841}，详见 \texttt{experiments/env-info.md} 第 5.4 节）。两轮均以退出码 $0$ 完成（墙钟耗时分别为 37.756\,s 与 67.610\,s，耗时差异原因尚未核实；按 250\,ms 采样，训练进程显存峰值均为 575\,MiB，无并发干扰的第二轮整卡峰值为 607\,MiB，首轮因与 CUDA 矩阵自检短暂重叠整卡峰值为 764\,MiB）。两轮 \texttt{eval.csv} 完全一致（\texttt{step=0}：121.02 / 0.0；\texttt{step=1500}：1055.88 / 0.0），导出的 \texttt{models/final.pt} 均为 43{,}090{,}991 字节且 72 个张量全部通过有限性检查，视频经 \texttt{ffprobe} 核验均为 $384\times 384$、101 帧。需要说明的是，该 1500 步复测每评估点仅 1 回合且成功率均为 0.0，仅证实训练、评估、保存与录像链路稳定，不用于推断策略成功率。
+\end{itemize}
+
+\section{首批 TD-MPC2 基线复现结果}
+\label{sec:exp-baseline}
+
+基于单卡串行预算控制原则（100k 步预计约 55--60 分钟），首批正式基线先在 \texttt{mw-reach} 与 \texttt{mw-door-open} 上各运行 $50{,}000$ 步（\texttt{seed=1}，\texttt{eval\_freq=5000}，共 11 个评估点，每点 \texttt{eval\_episodes=10}）。总体耗时与资源占用汇总如表~\ref{tab:baseline-summary} 所示；全部原始评估数据见表~\ref{tab:baseline-milestones}，对应学习曲线如图~\ref{fig:baseline-curves} 所示。
+
+\begin{table}[htbp]
+  \centering
+  \caption{首批正式基线（\texttt{seed=1}，$50{,}000$ 步，纯仿真）汇总与资源消耗}
+  \label{tab:baseline-summary}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\linewidth}{@{}l r r c c X c@{}}
+    \toprule
+    \textbf{任务} & \textbf{耗时} & \textbf{Trainer \texttt{T}} & \textbf{显存峰/均} & \textbf{功耗/温峰} & \textbf{最高成功率} & \textbf{50k $R$ / $S$} \\
+    \midrule
+    \texttt{mw-reach} & 1790\,s & \texttt{0:29:44} & 609/603.7\,MiB & 55.1\,W/70\,\textcelsius & 1.0 (20k--45k) & 1806.43 / 0.8 \\
+    \texttt{mw-door-open} & 1658\,s & \texttt{0:27:34} & 619/614.4\,MiB & 54.8\,W/68\,\textcelsius & 1.0 (15k) & 1241.32 / 0.7 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+注：表~\ref{tab:baseline-summary} 中显存由 \texttt{nvidia-smi} 按 10\,s 间隔采样得到（\texttt{mw-reach} 采样 179 次，\texttt{mw-door-open} 采样 166 次），代表 GPU 整卡瞬时显存占用（不足 8151\,MiB 的 $8\%$），与 PyTorch 张量分配峰值（178--188\,MB）统计口径不同。两个任务各生成 1 个 42\,M 的 \texttt{models/final.pt} 与 11 段评估视频（\texttt{mw-reach} 1.3\,M，\texttt{mw-door-open} 1.4\,M），\texttt{logs/} 总占用仅 127\,M。
+
+\begin{table}[htbp]
+  \centering
+  \caption{首批基线原始 \texttt{eval.csv} 里程碑指标（每点 \texttt{eval\_episodes=10}，\texttt{seed=1}）}
+  \label{tab:baseline-milestones}
+  \small
+  \begin{tabular}{@{}r r c c r c c@{}}
+    \toprule
+    \multirow{2}{*}{\textbf{环境步数}} & \multicolumn{3}{c}{\texttt{mw-reach}} & \multicolumn{3}{c}{\texttt{mw-door-open}} \\
+    \cmidrule(lr){2-4} \cmidrule(lr){5-7}
+     & \textbf{回报 $R$} & \textbf{成功率 $S$} & \textbf{累计 \texttt{T}} & \textbf{回报 $R$} & \textbf{成功率 $S$} & \textbf{累计 \texttt{T}} \\
+    \midrule
+    0 & 125.89 & 0.0 & \texttt{0:00:13} & 167.99 & 0.0 & \texttt{0:00:14} \\
+    5{,}000 & 1474.19 & 0.5 & \texttt{0:04:50} & 604.71 & 0.0 & \texttt{0:02:45} \\
+    10{,}000 & 1851.73 & 0.9 & \texttt{0:07:36} & 1161.85 & 0.1 & \texttt{0:05:30} \\
+    15{,}000 & 1804.02 & 0.9 & \texttt{0:10:21} & 1417.77 & \textbf{1.0} & \texttt{0:08:15} \\
+    20{,}000 & 1862.52 & \textbf{1.0} & \texttt{0:13:07} & 600.20 & 0.2 & \texttt{0:11:03} \\
+    25{,}000 & 1862.07 & \textbf{1.0} & \texttt{0:15:53} & 852.52 & 0.5 & \texttt{0:13:47} \\
+    30{,}000 & 1869.76 & \textbf{1.0} & \texttt{0:18:40} & 905.44 & 0.5 & \texttt{0:16:39} \\
+    35{,}000 & 1868.10 & \textbf{1.0} & \texttt{0:21:28} & 1330.90 & 0.7 & \texttt{0:19:26} \\
+    40{,}000 & 1858.56 & \textbf{1.0} & \texttt{0:24:14} & 1484.69 & 0.5 & \texttt{0:22:09} \\
+    45{,}000 & 1869.13 & \textbf{1.0} & \texttt{0:27:00} & \textbf{1530.63} & 0.5 & \texttt{0:24:51} \\
+    50{,}000 & 1806.43 & 0.8 & \texttt{0:29:44} & 1241.32 & 0.7 & \texttt{0:27:34} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth]{../assets/figures/baseline_learning_curves.png}
+  \caption{首批 \texttt{TD-MPC2} 基线在 \texttt{Meta-World v3}（\texttt{mw-reach} 与 \texttt{mw-door-open}，\texttt{seed=1}，$50{,}000$ 步）上的评估奖励与成功率学习曲线（纯仿真结果）。}
+  \label{fig:baseline-curves}
+\end{figure}
+
+由表~\ref{tab:baseline-milestones} 与图~\ref{fig:baseline-curves} 可见：\texttt{TD-MPC2} 在无接触到达任务 \texttt{mw-reach} 上样本效率极高，仅 $10{,}000$ 步即达 $0.9$ 成功率，并在 $20{,}000$--$45{,}000$ 步连续 6 次评估（累计 60 回合）保持 $1.0$ 成功率；在包含铰接体接触约束的 \texttt{mw-door-open} 上，基线同样在 $15{,}000$ 步即首次实现 $1.0$ 成功率，验证了本课题本地复现链路的正确性。
+
+\section{失败模式与诊断分析}
+\label{sec:exp-failure}
+
+如实保留并剖析非理想现象是形成有效改进动机的关键。结合原始 \texttt{eval.csv} 与训练日志，本批实验观察到以下 4 类值得关注的现象：
+
+\begin{enumerate}
+  \item \textbf{\texttt{mw-reach} 末步轻微回落}：在 $20{,}000$--$45{,}000$ 步连续 6 次取得 $1.0$ 成功率（回报 $1858.56$--$1869.76$）后，$50{,}000$ 步评估回落至 $1806.43 / 0.8$（10 回合中 8 次成功）。因单次评估仅覆盖 10 个随机化目标位姿，该现象反映出单种子、小样本评估的末步方差或轻微策略回退，说明仅保存 \texttt{final.pt} 并不稳健。
+  \item \textbf{\texttt{mw-door-open} 中段骤降与振荡}：基线在 $15{,}000$ 步迅速达至 $1417.77 / 1.0$，但在 $20{,}000$ 步骤降至 $600.20 / 0.2$，此后在 $25{,}000$--$50{,}000$ 步区间内成功率持续在 $0.5$--$0.7$ 震荡。该不稳定现象与铰接体接触操作中局部动力学误差放大、规划阶段 Q 值过估计密切相关，为第~\ref{ch:method} 章设计的 UA-MPPI 与单纯形动力学一致性方案提供了直接实证依据。
+  \item \textbf{奖励与成功率脱节（Reward-vs-Success Gap）}：在 \texttt{mw-door-open} 上，第 $45{,}000$ 步取得了全程\textbf{最高}评估回报 $1530.63$，但其成功率仅为 $0.5$，显著低于 $15{,}000$ 步（回报 $1417.77$、成功率 $1.0$）以及 $50{,}000$ 步（回报 $1241.32$、成功率 $0.7$）。训练日志同样复现了该现象（如 \texttt{E:473/474/493} 的训练回报高达 $1539$--$1597$，而 \texttt{S: 0.0}）。这说明密集塑形奖励容易鼓励机械臂停留在接近或握持门把手的中间高分状态，却未能稳定跨越开门角度判定阈值，进一步印证了以物理原生成功率 \texttt{episode\_success} 作为主指标的必要性~\cite{jiang2026robowmbench,mclean2025metaworldplus}。
+  \item \textbf{早期系统调度耗时波动}：\texttt{mw-reach} 在 $1{,}000$--$5{,}000$ 步区间耗时 4\,m\,36\,s（含 \texttt{E:18} 处出现约 28\,s 的单回合耗时尖峰），随后稳态每 $5{,}000$ 步稳定在 2\,m\,45\,s--2\,m\,48\,s；\texttt{mw-door-open} 全程稳态每 $5{,}000$ 步约 2\,m\,31\,s--2\,m\,52\,s。推测上述尖峰源于本机早期后台系统调度抖动，后续正式多种子对比应统一记录墙钟耗时与每步吞吐率以排除偶然干扰。
+\end{enumerate}
+
+\section{后续多种子主对比、消融与扰动实验设计}
+\label{sec:exp-plan}
+
+受当前阶段范围限制，以下扩展实验\textbf{尚未运行}，统一保留 \pending{} 占位，待用户拍板改进细节后按串行 GPU 预算分批执行。
+
+\subsection{多种子基线补齐与任务扩展}
+
+计划对表~\ref{tab:task-tiers} 中全部 5 个任务补齐至少 3 个独立随机种子（\texttt{seed=1,2,3}），统一报告最终/最佳评估点的均值 $\pm$ 标准差，并按 $100{,}000$ 步预算评估高难度接触任务 \texttt{mw-drawer-open}、\texttt{mw-push} 与 \texttt{mw-pick-place}。
+
+\subsection{正交消融实验矩阵（\texttt{E0--E3}）}
+
+针对第~\ref{ch:method} 章设计的两项正交改进框架，计划在核心代表任务（优先 \texttt{mw-door-open}、\texttt{mw-push}、\texttt{mw-pick-place}）上执行如表~\ref{tab:ablation-plan} 所示的 $2\times 2$ 正交消融实验（每组 \texttt{seed=1,2,3}），并另设 \texttt{mpc=false} 前馈策略对照以量化在线规划增益。
+
+\begin{table}[htbp]
+  \centering
+  \caption{正交改进消融实验矩阵（设计计划，全部待实测）}
+  \label{tab:ablation-plan}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\linewidth}{@{}l c c X c c c@{}}
+    \toprule
+    \textbf{编号} & \textbf{UA-MPPI} & \textbf{单纯形正则} & \textbf{对应作用} & \textbf{\texttt{door-open}} & \textbf{\texttt{push}} & \textbf{\texttt{pick-place}} \\
+    \midrule
+    \texttt{E0} & 关 & 关 & 原始 \texttt{TD-MPC2} 基线 & \pending{} & \pending{} & \pending{} \\
+    \texttt{E1} & 开 & 关 & 规划侧悲观聚合（含零重训快筛） & \pending{} & \pending{} & \pending{} \\
+    \texttt{E2} & 关 & 开 & 动力学侧 KL/SKL + $\Delta z_t$ 一致性 & \pending{} & \pending{} & \pending{} \\
+    \texttt{E3} & 开 & 开 & 规划与动力学协同增益 & \pending{} & \pending{} & \pending{} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+此外，针对 \texttt{E2}/\texttt{E3} 将补充开环潜空间 rollout 漂移误差（步长 $h=1,2,3,5$ 下的 MSE、分组 KL 与奖励预测误差）以检验机理有效性，并同步记录单步规划延迟（ms/act）与显存开销。
+
+\subsection{受控扰动与鲁棒性测试计划}
+
+借鉴 \texttt{LIBERO-Plus}~\cite{fei2025liberopus} 的受控压力测试思想，本文已在 \texttt{src/wm\_robot/hooks/env\_perturb.py} 中预留了 \texttt{PerturbationWrapper} 封装接口（当前默认 \texttt{mode="none"} 透传）。后续计划在训练完成后针对固定 checkpoint 评测以下受控分布偏移：状态观测高斯噪声（$\sigma \in \{0.0, 0.01, 0.03, 0.05\}$）、动作扰动噪声及初始位姿偏移，统计各配置相对无扰动基线的成功率保持率（\pending{}）。
+
+\section{本章小结}
+\label{sec:exp-summary}
+
+本章报告了 \texttt{TD-MPC2} + \texttt{Meta-World v3} 在本机 RTX 5060 8\,GB 环境下的工程验证与首批正式基线复现结果（纯仿真）。实测表明：\texttt{compile=false} 在 TF32 启用后兼顾吞吐（约 $3.0$\,s/100 步）与稳定性，且显存峰值仅 $609$--$619$\,MiB；首批 \texttt{seed=1} 50k 步基线在 \texttt{mw-reach}（连续 6 次 $1.0$，末步 $0.8$）与 \texttt{mw-door-open}（15k 步达 $1.0$，20k 步骤降至 $0.2$，末步 $0.7$）上均取得了清晰学习曲线。对 \texttt{mw-door-open} 中段震荡及奖励—成功率脱节现象的定量定位，直接支撑了后续 \texttt{E0--E3} 正交改进消融与多种子鲁棒性评测的设计。

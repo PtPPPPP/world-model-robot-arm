@@ -1,0 +1,54 @@
+% !TEX root = ../main.tex
+% ============================================================
+% 第 1 章 绪论
+% ============================================================
+
+\chapter{绪论}
+\label{chap:intro}
+
+\section{研究背景与意义}
+\label{sec:intro-bg}
+
+机械臂操作（Robotic Manipulation）是具身智能（Embodied AI）系统实现物理世界交互的核心能力，广泛支撑着工业精密装配、仓储物流分拣、实验室自动化以及家庭服务等应用需求。长期以来，针对固定场景与已知物体几何参数的传统机器人控制方法依赖人工建模与轨迹示教，难以应对物体初始位姿随机化、摩擦属性变化以及多阶段接触交互等非结构化挑战。近年来，随着深度强化学习（Reinforcement Learning, RL）和视觉运动模仿学习的发展~\cite{chi2023diffusionpolicy}，数据驱动策略在连续控制任务中取得了长足进步。然而，面向接触丰富、奖励密集度不均的 3D 机械臂操作任务时，传统无模型方法仍暴露出两方面显著短板：其一，交互样本效率低，策略依赖海量试错反馈才能稳定收敛；其二，前馈决策缺乏内部前瞻机制，难以在执行前评估候选动作序列的未来物理后果，遇到局部扰动或接触突变时易出现抖动、空抓或推偏。
+
+世界模型（World Model）为破解上述困境提供了一条兼具生物合理性与数学严谨性的研究路径~\cite{ha2018worldmodels,li2025embodiedwmsurvey,zhang2025maniwmsurvey,hou2026robotwmsurvey}。通过从环境交互数据中学习动作条件的状态转移与结果反馈，智能体可以在内部潜在空间中进行虚拟推演，既可在训练期生成想象轨迹提升策略样本效率~\cite{hafner2023dreamerv3,wu2022daydreamer}，也可在决策期结合模型预测控制（Model Predictive Control, MPC）实时搜索更优动作~\cite{williams2017mppi,hansen2024tdmpc2,zhou2025dinowm}。
+
+从工程与学术研究视角出发，本课题的研究意义体现在以下三个层面：
+\begin{enumerate}
+  \item \textbf{方法与机理意义}：聚焦无解码器隐空间世界模型在 3D 机械臂基础到达、铰接体操作与接触操作三类任务中的动力学漂移与规划不稳定现象，开展源码级诊断与正交改进设计，有助于深化对“潜空间几何约束—多步预测一致性—集成不确定性规划”之间内在关联的理解。
+  \item \textbf{复现与基准意义}：针对学术界普遍存在的历史接口依赖漂移问题，将官方 \tdmpc{} 代码库最小化迁移至现代 \mwv{}~\cite{mclean2025metaworldplus}（\texttt{MuJoCo~3.3.0} 与 \texttt{Gymnasium~1.4.0}）软件栈，并在单卡 8~GB 消费级 GPU 上建立配置统一、种子可复现、日志与录像完整的仿真实验模板。
+  \item \textbf{学术规范与边界意义}：严格区分“纯仿真验证”与“实体机械臂真机部署”，如实保留并剖析基线实验中的波动与失败案例，杜绝隐瞒负向结果或将仿真指标外推为实机性能。
+\end{enumerate}
+
+\section{机械臂世界模型的核心挑战与切入动机}
+\label{sec:intro-motivation}
+
+尽管世界模型在 2022--2026 年间呈现出由“像素级重建”向“去解码器表征预测”与“大规模视频基础模型”快速演进的趋势~\cite{hafner2023dreamerv3,hansen2024tdmpc2,zhou2025dinowm,assran2025vjepa2,nvidia2025cosmos}，但将其切实落地于单卡算力有限的 3D 机械臂操作研究，仍需直面以下关键挑战：
+
+\begin{enumerate}
+  \item \textbf{算力门槛与实时规划效率的权衡}：基于扩散 Transformer 的动作条件视频生成模型（如 IRASim~\cite{zhu2025irasim}、RoboDreamer~\cite{zhou2024robodreamer} 与 EnerVerse~\cite{huang2025enerverse}）以及大规模视频表征模型（如 V-JEPA~2~\cite{assran2025vjepa2}）通常需要多张 24~GB--80~GB GPU 支撑训练，且推理延迟较高，难以在单卡 8~GB 笔记本显卡（如本课题实测的 RTX~5060 Laptop 8~GB）与约 53~GB 可用磁盘空间下完成多任务、多种子闭环消融实验。相比之下，以 \tdmpc{}~\cite{hansen2024tdmpc2} 为代表的无解码器隐空间世界模型通过摒弃像素重构解码器，在极低显存开销下（实测整卡峰值仅 609--619~MiB）即可实现高效在线学习与 MPC 规划。
+  \item \textbf{接触丰富操作中的规划不确定性}：在开门、拉抽屉、推块与抓取放置等接触密集型任务中，状态空间在物体表面与把手附近分布稀疏。优化器（如 MPPI）若缺乏不确定性感知，极易被学习模型或价值网络在分布外（OOD）状态上的乐观高估误差劫持，选出在模拟中虚高却在真实物理仿真中失败的轨迹~\cite{chua2018pets,yu2020mopo}。本课题在 \texttt{mw-door-open} 的首批 50{,}000 步基线实测中已直接观察到中段骤降震荡（15k 步 1.0 跌至 20k 步 0.2）与奖励—成功率脱节现象（45k 步奖励最高达 1530.63 但成功率仅为 0.5）。
+  \item \textbf{长时程自回归误差累积与表征几何失配}：多步潜空间展开容易放大单步动力学偏差~\cite{janner2019mbpo}。更深入地审阅 \tdmpc{} 源码可见，其编码器与动力学网络末端采用单纯形归一化 \texttt{SimNorm}~\cite{lavoie2023simnorm} 将潜状态投影至多个概率单纯形的乘积流形，但训练期仍直接采用欧氏 MSE 损失且缺乏显式的状态变化量（差分转移）一致性约束，不利于捕捉接触触发瞬间的局部特征跃迁。
+  \item \textbf{评测体系的“视觉—物理鸿沟”}：仅依赖视频像素指标（如 FVD~\cite{unterthiner2018fvd}）难以反映生成结果是否满足刚体接触物理规律与动作可执行性~\cite{li2025worldeval,jiang2026robowmbench}。因此，本文坚持以闭环物理仿真任务成功率为主锚点，并结合开环潜空间漂移误差、规划耗时与峰值显存开展多维评测。
+\end{enumerate}
+
+基于上述分析，本课题选择在 \mwv{}~\cite{yu2019metaworld,mclean2025metaworldplus} 纯仿真基准上深入研究 \tdmpc{} 隐空间世界模型，并以源码级发现驱动后续正交改进框架设计。
+
+\section{本文主要工作与论文结构安排}
+\label{sec:intro-contrib}
+
+围绕本科毕业设计“强基线可复现、改进点可消融、可视化直观、边界表述严谨”的目标，本文的主要阶段性工作概括如下：
+
+\begin{enumerate}
+  \item \textbf{完成四范式文献体系梳理与统一核验文献库建设}：系统综述重建式、无解码器隐空间判别式、冻结预训练视觉表征式与动作条件视频生成式四大世界模型范式，建立涵盖 59 篇经核验文献（57 篇 arXiv API 实时核验与 2 篇 IEEE DOI 核验）的标准 BibTeX 参考文献库，并对比主流仿真基准与评测指标，论证锁定 \tdmpc{} + \mwv{} 的合理性。
+  \item \textbf{完成现代 \mwv{} 最小化适配与首批基线复现验证}：基于官方 \tdmpc{} 仓库（commit \texttt{332f19e4}）完成 3 个文件（$+37/-23$ 行）的 \mwv{} 接口适配并固化补丁；搭建模块化配置与评测脚手架；在 RTX~5060 8~GB 上实测对比 \texttt{compile=false} 与 \texttt{compile=true}，并完成 \texttt{mw-reach} 与 \texttt{mw-door-open} 首批 50{,}000 步单种子（\texttt{seed=1}）基线训练、录像导出与失败模式诊断。
+  \item \textbf{提出两项面向接触操作波动的正交改进设计框架}：基于源码审阅提出（a）不确定性感知悲观 MPPI 规划（UA-MPPI）与（b）单纯形几何感知的动力学一致性与差分转移正则（Simplicial Geometry-Aware Dynamics Consistency），给出完整数学形式、源码改动定位与 $2\times 2$ 正交消融实验设计（\textbf{目前均为方法设计框架，代码实现与多随机种子实验待后续完成}）。
+\end{enumerate}
+
+本文余下各章结构安排如下：
+\begin{itemize}
+  \item \textbf{第 2 章（相关工作与理论基础）}：给出世界模型在机械臂操作中的形式化定义与三类决策范式，系统梳理四大技术范式演进、规划不确定性与长时程动力学一致性研究进展，并综述仿真基准与评测指标体系。
+  \item \textbf{第 3 章（方法设计）}：阐述系统总体架构、\tdmpc{} 核心原理与源码映射、\mwv{} 适配与模块化工程框架，并详细形式化 UA-MPPI 与单纯形几何感知动力学一致性两项正交改进设计框架。
+  \item \textbf{第 4 章（仿真实验与结果分析）}：说明实测软硬件环境与分层任务设计，报告工程连通性验证、\texttt{torch.compile} 探测及首批 \texttt{seed=1} 基线复现结果，剖析典型失败模式与奖励—成功率脱节现象，并给出后续多 seed 消融与扰动实验方案（未运行项均标为 \pending{}）。
+  \item \textbf{第 5 章（总结与展望）}：总结当前已完成工作，客观分析纯仿真验证边界、单种子统计限制与单卡算力制约，并展望后续多随机种子验证、改进模块落地及未来视觉表征扩展方向。
+\end{itemize}

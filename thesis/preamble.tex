@@ -1,0 +1,211 @@
+% !TEX root = main.tex
+% ============================================================
+% 本科毕业论文 LaTeX 导言区配置（字体、版面、宏包与通用宏）
+% 目标编译链：Tectonic / XeLaTeX + BibTeX (gbt7714-numerical)
+% ============================================================
+
+% ---------- 1. 页面布局与行距 ----------
+\usepackage[
+  a4paper,
+  top=2.54cm,
+  bottom=2.54cm,
+  left=3.0cm,
+  right=3.0cm,
+  headheight=15pt,
+  headsep=12pt,
+  footskip=22pt
+]{geometry}
+\usepackage{setspace}
+\setstretch{1.4}
+
+% ---------- 2. 数学、符号与定理环境 ----------
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm}
+
+% ---------- 3. 正宗 LaTeX 西文/数学字体 + 本机已核验中文字体 ----------
+% 说明：在主文档 \documentclass[fontset=none]{ctexbook} 下，由 ctex 自动加载 fontspec/xeCJK。
+% 西文与数学采用经典 Latin Modern (Computer Modern OpenType 现代版)。
+\usepackage{lmodern}
+\setmainfont{lmroman10-regular.otf}[
+  BoldFont       = lmroman10-bold.otf,
+  ItalicFont     = lmroman10-italic.otf,
+  BoldItalicFont = lmroman10-bolditalic.otf,
+]
+\setsansfont{lmsans10-regular.otf}[
+  BoldFont       = lmsans10-bold.otf,
+  ItalicFont     = lmsans10-oblique.otf,
+  BoldItalicFont = lmsans10-boldoblique.otf,
+]
+\setmonofont{lmmono10-regular.otf}
+
+% 中文（Ubuntu 24.04 本机已通过 fc-query 核验）：
+% Noto*.ttc 中 FontIndex=0 为 JP、FontIndex=2 为 SC（Noto Sans Mono CJK SC 为 FontIndex=7）。
+% 显式指定 Path + FontIndex + BoldFeatures，确保简体字形与粗体均为纯正 SC。
+\setCJKmainfont{NotoSerifCJK-Regular.ttc}[
+  Path         = /usr/share/fonts/opentype/noto/,
+  FontIndex    = 2,
+  BoldFont     = NotoSerifCJK-Bold.ttc,
+  BoldFeatures = {FontIndex = 2},
+]
+\setCJKsansfont{NotoSansCJK-Regular.ttc}[
+  Path         = /usr/share/fonts/opentype/noto/,
+  FontIndex    = 2,
+  BoldFont     = NotoSansCJK-Bold.ttc,
+  BoldFeatures = {FontIndex = 2},
+]
+\setCJKmonofont{NotoSansCJK-Regular.ttc}[
+  Path         = /usr/share/fonts/opentype/noto/,
+  FontIndex    = 7,
+  BoldFont     = NotoSansCJK-Bold.ttc,
+  BoldFeatures = {FontIndex = 7},
+]
+\newCJKfontfamily\songti{NotoSerifCJK-Regular.ttc}[
+  Path         = /usr/share/fonts/opentype/noto/,
+  FontIndex    = 2,
+  BoldFont     = NotoSerifCJK-Bold.ttc,
+  BoldFeatures = {FontIndex = 2},
+]
+\newCJKfontfamily\heiti{NotoSansCJK-Regular.ttc}[
+  Path         = /usr/share/fonts/opentype/noto/,
+  FontIndex    = 2,
+  BoldFont     = NotoSansCJK-Bold.ttc,
+  BoldFeatures = {FontIndex = 2},
+]
+\newCJKfontfamily\kaishu{AR PL UKai CN}
+
+% --- 跨平台可移植字体切换说明（按需替换上方 6 行） ---
+% (a) Overleaf / 通用 Linux TeX Live：将 main.tex 中 fontset=none 改为 fontset=fandol，并注释上方 \setCJK* 行。
+% (b) Windows TeX Live：改用 fontset=windows，或显式设置 SimSun / SimHei / KaiTi。
+
+% ---------- 4. 图形、浮动体、表格与颜色 ----------
+\usepackage{xcolor}
+\definecolor{ThesisNavy}{HTML}{1B365D}
+\definecolor{ThesisTeal}{HTML}{2A6F97}
+\definecolor{ThesisGray}{HTML}{4A5568}
+\definecolor{ThesisLight}{HTML}{F0F4F8}
+\definecolor{ThesisWarn}{HTML}{9B2C2C}
+
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{
+  font=small,
+  labelfont=bf,
+  labelsep=quad
+}
+
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{makecell}
+\newcolumntype{Y}{>{\centering\arraybackslash}X}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+% ---------- 5. 算法伪代码与 TikZ 矢量绘图 ----------
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\floatname{algorithm}{算法}
+\renewcommand{\algorithmicrequire}{\textbf{输入：}}
+\renewcommand{\algorithmicensure}{\textbf{输出：}}
+
+\usepackage{tikz}
+\usetikzlibrary{
+  arrows.meta,
+  positioning,
+  shapes.geometric,
+  fit,
+  calc,
+  backgrounds
+}
+
+% ---------- 6. 列表、代码高亮与页眉页脚 ----------
+\usepackage{enumitem}
+\setlist{nosep, leftmargin=2em}
+
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{ThesisGray!40},
+  backgroundcolor=\color{ThesisLight!60},
+  columns=fullflexible
+}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\nouppercase{\leftmark}}
+\fancyhead[R]{\small 世界模型在机械臂操作中的应用}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.5pt}
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyfoot[C]{\small\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+}
+
+% ---------- 7. 章节标题样式与目录深度 ----------
+\ctexset{
+  chapter = {
+    name        = {第,章},
+    number      = \arabic{chapter},
+    format      = \centering\heiti\bfseries\zihao{3},
+    beforeskip  = 18pt,
+    afterskip   = 20pt,
+  },
+  section = {
+    format      = \raggedright\heiti\bfseries\zihao{4},
+    beforeskip  = 14pt,
+    afterskip   = 8pt,
+  },
+  subsection = {
+    format      = \raggedright\heiti\bfseries\zihao{-4},
+    beforeskip  = 10pt,
+    afterskip   = 6pt,
+  },
+  subsubsection = {
+    format      = \raggedright\songti\bfseries\zihao{-4},
+    beforeskip  = 8pt,
+    afterskip   = 4pt,
+  },
+  contentsname = {目\quad 录},
+  bibname      = {参考文献},
+  listfigurename = {插图目录},
+  listtablename  = {表格目录},
+}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+
+% ---------- 8. 参考文献（GB/T 7714-2015 顺序编码制） ----------
+\usepackage[sort&compress]{gbt7714}
+\bibliographystyle{gbt7714-numerical}
+
+% ---------- 9. 超链接（低调学术配色） ----------
+\usepackage[
+  colorlinks=true,
+  linkcolor=ThesisNavy,
+  citecolor=ThesisTeal,
+  urlcolor=ThesisTeal,
+  bookmarksnumbered=true,
+  bookmarksopen=true
+]{hyperref}
+
+% ---------- 10. 学术规范与常用自定义宏 ----------
+% 统一标注尚未运行或待用户补充的内容，严禁伪造数据
+\newcommand{\pending}[1][待实测]{\textcolor{ThesisWarn}{[#1]}}
+% 数学算子
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator{\sg}{sg}
+\DeclareMathOperator{\symlog}{symlog}
+\DeclareMathOperator{\symexp}{symexp}
+\DeclareMathOperator{\softmax}{softmax}
+\DeclareMathOperator{\SimNorm}{SimNorm}
+\DeclareMathOperator{\clip}{clip}
+\DeclareMathOperator{\KL}{D_{\mathrm{KL}}}
+% 常用环境与项目术语缩写
+\newcommand{\tdmpc}{\textsc{TD-MPC2}}
+\newcommand{\mwv}{\text{Meta-World~v3}}

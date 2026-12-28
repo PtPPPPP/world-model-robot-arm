@@ -1,0 +1,88 @@
+% !TEX program = xelatex
+% ============================================================
+% 本科毕业论文（设计）主文档
+% 编译方式：cd thesis && ./build.sh
+%   或手动：BIBINPUTS="../papers:" tectonic -X compile main.tex
+% ============================================================
+\documentclass[a4paper,12pt,oneside,fontset=none]{ctexbook}
+
+\input{preamble}
+
+% ---------- 论文元信息（答辩定稿前请替换为实际信息） ----------
+\newcommand{\ThesisTitle}{面向 3D 机械臂操作的隐空间世界模型规划与动力学改进研究}
+\newcommand{\ThesisTitleEn}{Research on Latent World Model Planning and Dynamics Improvement for 3D Robotic Arm Manipulation}
+\newcommand{\ThesisSchool}{[填写学院名称]}
+\newcommand{\ThesisMajor}{[填写专业名称]}
+\newcommand{\ThesisAuthor}{[填写学生姓名]}
+\newcommand{\ThesisID}{[填写学号]}
+\newcommand{\ThesisAdvisor}{[填写指导教师]}
+\newcommand{\ThesisDate}{2026年12月}
+
+\hypersetup{
+  pdftitle  = {\ThesisTitle},
+  pdfauthor = {\ThesisAuthor},
+  pdfsubject = {本科毕业论文 — 世界模型在机械臂操作中的应用}
+}
+
+\begin{document}
+
+% ==================== 封面（不编页码） ====================
+\begin{titlepage}
+  \centering
+  \vspace*{1.6cm}
+  {\heiti\zihao{2}\bfseries 本科毕业论文（设计）\par}
+  \vspace{1.2cm}
+  \rule{\textwidth}{1.5pt}\\[0.6cm]
+  {\heiti\zihao{-2}\bfseries \ThesisTitle \par}
+  \vspace{0.4cm}
+  {\rmfamily\zihao{4} \ThesisTitleEn \par}
+  \vspace{0.4cm}
+  \rule{\textwidth}{1.5pt}
+
+  \vspace{2.2cm}
+  \begin{spacing}{1.9}
+  \begin{tabular}{rl}
+    {\heiti\zihao{4} 学\qquad 院：} & {\zihao{4}\underline{\makebox[7.5cm][c]{\ThesisSchool}}} \\
+    {\heiti\zihao{4} 专\qquad 业：} & {\zihao{4}\underline{\makebox[7.5cm][c]{\ThesisMajor}}} \\
+    {\heiti\zihao{4} 学生姓名：}     & {\zihao{4}\underline{\makebox[7.5cm][c]{\ThesisAuthor}}} \\
+    {\heiti\zihao{4} 学\qquad 号：} & {\zihao{4}\underline{\makebox[7.5cm][c]{\ThesisID}}} \\
+    {\heiti\zihao{4} 指导教师：}     & {\zihao{4}\underline{\makebox[7.5cm][c]{\ThesisAdvisor}}} \\
+    {\heiti\zihao{4} 完成日期：}     & {\zihao{4}\underline{\makebox[7.5cm][c]{\ThesisDate}}} \\
+  \end{tabular}
+  \end{spacing}
+
+  \vfill
+  {\kaishu\zihao{5} 说明：本文档为阶段性学术写作初稿；所有实验结论严格限定于纯仿真环境（MuJoCo~/ Meta-World~v3），不包含实体机械臂真机部署结论。未运行实验均已显式标注为 \pending{}。\par}
+  \vspace{0.8cm}
+\end{titlepage}
+
+% ==================== 前置部分（罗马页码） ====================
+\frontmatter
+\pagenumbering{Roman}
+
+\input{chapters/00-abstract}
+
+\clearpage
+\tableofcontents
+\clearpage
+
+% ==================== 正文部分（阿拉伯页码） ====================
+\mainmatter
+\pagenumbering{arabic}
+
+\input{chapters/01-introduction}
+\input{chapters/02-related-work}
+\input{chapters/03-method}
+\input{chapters/04-experiments}
+\input{chapters/05-conclusion}
+
+% ==================== 参考文献 ====================
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{参考文献}
+\bibliography{references}
+
+% ==================== 致谢 ====================
+\input{chapters/99-acknowledgements}
+
+\end{document}

@@ -41,7 +41,12 @@
     - 统一脚本入口：`scripts/setup_tdmpc2.sh`、`scripts/run_train.py`、`scripts/run_eval.py`、`scripts/summarize_results.py`（均已通过语法与 `--dry-run` 验证）
     - 模板与论文骨架：`experiments/templates/experiment-record.md`、`docs/thesis/00-outline.md`、`assets/README.md`
     - 已基于本地真实基线 `eval.csv` 自动生成首张汇总曲线图：[assets/figures/baseline_learning_curves.png](assets/figures/baseline_learning_curves.png)。
-  - 上述代码 diff、原始 `eval.csv`/日志/产物、论文笔记源码映射、59 篇参考文献库与开题/第二章文稿均已通过 Swarm 独立只读核查（PASS）。
+  - 完成本科毕业论文 **LaTeX 初稿**与本地 PDF 实编验证（`tectonic 0.16.3`，0 errors、0 undefined citations/refs、58 篇 GB/T 7714 参考文献 `main.blg` 0 errors/warnings，已通过 `verifier` 只读核查 PASS）：
+    - 工程目录：[thesis/README.md](thesis/README.md)、`thesis/main.tex`、`thesis/preamble.tex`、`thesis/build.sh`、`thesis/chapters/`（中英文摘要 + 完整第 1–5 章 + 致谢模板）
+    - 字体配置：西文与数学采用正宗 LaTeX 字体（`Latin Modern Roman / Sans / Mono / Math`、`MSBM10`），中文采用本机简体 `Noto Serif CJK SC` / `Noto Sans CJK SC`（`FontIndex=2`）与 `AR PL UKai CN`
+    - 实编成品：[thesis/draft-thesis.pdf](thesis/draft-thesis.pdf)（**49 页**，A4，896 KiB；未运行实验均明确标注 `[待实测]`，全篇严格声明纯仿真验证边界）
+    - 同步修复 [papers/references.bib](papers/references.bib) 中两处未转义 `&`（`unterthiner2018fvd`、`james2019rlbench`）。
+  - 上述代码 diff、原始 `eval.csv`/日志/产物、论文笔记源码映射、59 篇参考文献库与开题/第二章/LaTeX 论文文稿均已通过 Swarm 独立只读核查（PASS）。
 - **未完成 / 下一阶段任务**：
   - 扩展其余分层 Meta-World v3 代表性任务（`mw-drawer-open`、`mw-push`、`mw-pick-place`）并补齐正式多 seed（`≥ 3` 个 seed）均值 ± 标准差统计。
   - 待用户明确具体方案细节后，在 `src/wm_robot/hooks/` 与 `src/tdmpc2/` 实现选定改进模块并完成 `E0–E3` 主对比、消融与 OOD 扰动实验。
