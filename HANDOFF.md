@@ -23,23 +23,29 @@
   - 锁定主攻基线为 **方向 B：`TD-MPC2` + 现代 `Meta-World` v3**（`nicklashansen/tdmpc2` commit `332f19e4aba4bffe2dc736f45ea7f7bdc585903a` 克隆至 `src/tdmpc2`）。
   - 使用 `uv 0.14.0` 搭建项目内 Python `3.11.18` 隔离环境 `.venv/`（`torch==2.7.1+cu128`、`torchvision==0.22.1+cu128`、`mujoco==3.3.0`、`gymnasium==1.4.0`、`metaworld==3.1.2`、`numpy==1.26.4`、`tensordict==0.8.3`、`torchrl==0.8.1`、`pandas==2.0.3` 等），已验证 RTX 5060（`sm_120`）CUDA 张量计算与 `MUJOCO_GL=egl` 无头渲染可用。
   - 完成 `src/tdmpc2` 最小化 Meta-World v3 适配（仅改 3 个文件，`+37/-23` 行：`tdmpc2/envs/metaworld.py`、`tdmpc2/envs/__init__.py`、`tdmpc2/common/logger.py`），跑通 `mw-reach` smoke test（`compile=false`）与 `compile=true` 兼容探测（实测可用但存在大量 dynamo recompile 与 `Not enough SMs` 警告，当前正式基线选用 `compile=false`）。
+  - 2026-12-28 复测 `mw-reach`（纯仿真，`seed=1`，`steps=1500`，`eval_freq=1500`）。已核对官方提交及 v3 补丁，沿用原 `.venv`，89 个包通过依赖检查。两次训练均退出 0，模型和录像可读。训练进程显存采样峰值均为 575 MiB，排除并发 CUDA 自检后第二轮整卡峰值 607 MiB。第 1500 步单回合奖励 1055.88，`episode_success=0.0`。**工程测试通过，评估未达成目标**。命令、上游依赖冲突及两轮采样见 [env-info.md §5.4](experiments/env-info.md#54-mw-reach-独立复测2026-12-28纯仿真)。
   - 完成首批两个 3D 机械臂任务的 `seed=1` 基线复现（50k 步、纯仿真、峰值显存 ~609–619 MiB），完整记录与 `eval.csv` 摘要见 [experiments/baseline-tdmpc2.md](experiments/baseline-tdmpc2.md)：
     - `mw-reach`：`20k–45k` 步连续 6 次成功率 `1.0`（最高奖励 `1869.76`），`50k` 步 `1806.43 / 0.8`（耗时 `1790s`）。
     - `mw-door-open`：`15k` 步达 `1417.77 / 1.0`，`20k` 步回落至 `600.20 / 0.2`，`25k–50k` 步在 `0.5–0.7` 区间波动（`50k` 步 `1241.32 / 0.7`，耗时 `1658s`）。
   - 完成 4 篇 Tier 1 核心论文精读笔记（[papers/notes/td-mpc2.md](papers/notes/td-mpc2.md)、[papers/notes/dino-wm.md](papers/notes/dino-wm.md)、[papers/notes/dreamerv3.md](papers/notes/dreamerv3.md)、[papers/notes/daydreamer.md](papers/notes/daydreamer.md)），并已更新 [papers/reading-list.md](papers/reading-list.md) 勾选状态。
   - 完成基于 `src/tdmpc2` 源码的 2 个正交改进方案设计稿（`UA-MPPI` 与 `Simplicial Geometry-Aware Dynamics Consistency`）：[papers/notes/td-mpc2-improvements.md](papers/notes/td-mpc2-improvements.md)。
-  - 完成本科开题报告大纲初稿：[docs/03-proposal-outline.md](docs/03-proposal-outline.md)（已对齐 2 个改进方案、分层 Meta-World v3 实验设计与纯仿真边界）。
+  - 完成本科开题报告大纲（已升级并对齐 59 篇文献库与 32 篇 GB/T 7714 核心文献）：[docs/03-proposal-outline.md](docs/03-proposal-outline.md)（已对齐 2 个改进方案、分层 Meta-World v3 实验设计与纯仿真边界）。
+  - 完成全面文献调研、核验建库与相关工作初稿（Swarm 并行产出，已通过 `verifier` 自动化 arXiv API 逐条核验：`57/57` arXiv 匹配 + `2/2` IEEE DOI，跨 15 个文档 `bad arXiv = 0`、`bad BibTeX keys = 0`）：
+    - 标准参考文献库（**59 条唯一文献**）：[papers/references.bib](papers/references.bib)、[papers/bibliography.md](papers/bibliography.md)（中英对照 GB/T 7714-2015）
+    - 新增 4 篇 Tier 2 / TD-MPC 家族精读笔记：[papers/notes/v-jepa-2.md](papers/notes/v-jepa-2.md)、[papers/notes/irasim.md](papers/notes/irasim.md)、[papers/notes/robodreamer.md](papers/notes/robodreamer.md)、[papers/notes/td-mpc-family.md](papers/notes/td-mpc-family.md)（Tier 1 与 Tier 2 共 8 篇已全部在 [papers/reading-list.md](papers/reading-list.md) 勾选，Tier 3 线索已补齐真实 arXiv/DOI 与仓库链接）
+    - 仿真基准与评测体系专题综述（论证 `Meta-World v3` 选型与“视觉—物理鸿沟”）：[docs/05-benchmarks-and-metrics-survey.md](docs/05-benchmarks-and-metrics-survey.md)，并已同步升级总综述 [docs/01-literature-survey.md](docs/01-literature-survey.md)
+    - 本科毕业论文第二章「相关工作与理论基础」正文初稿（**7,602 汉字**，55 篇引用全覆盖）：[docs/04-related-work-draft.md](docs/04-related-work-draft.md)。
   - 搭建模块化毕设工程与论文框架（不改动 `src/tdmpc2/` 内核，具体改进细节待用户拍板）：
     - 配置层：`configs/base.yaml`、`configs/tasks.yaml`、`configs/ablations.yaml`
     - 可插拔框架包：`src/wm_robot/`（`paths.py`、`metrics.py`、`plotting.py` 与 `hooks/` 接口骨架）
     - 统一脚本入口：`scripts/setup_tdmpc2.sh`、`scripts/run_train.py`、`scripts/run_eval.py`、`scripts/summarize_results.py`（均已通过语法与 `--dry-run` 验证）
     - 模板与论文骨架：`experiments/templates/experiment-record.md`、`docs/thesis/00-outline.md`、`assets/README.md`
     - 已基于本地真实基线 `eval.csv` 自动生成首张汇总曲线图：[assets/figures/baseline_learning_curves.png](assets/figures/baseline_learning_curves.png)。
-  - 上述代码 diff、原始 `eval.csv`/日志/产物、论文笔记源码映射与开题大纲均已通过 Swarm 独立只读核查（PASS）。
+  - 上述代码 diff、原始 `eval.csv`/日志/产物、论文笔记源码映射、59 篇参考文献库与开题/第二章文稿均已通过 Swarm 独立只读核查（PASS）。
 - **未完成 / 下一阶段任务**：
   - 扩展其余分层 Meta-World v3 代表性任务（`mw-drawer-open`、`mw-push`、`mw-pick-place`）并补齐正式多 seed（`≥ 3` 个 seed）均值 ± 标准差统计。
-  - 基于 `papers/notes/td-mpc2-improvements.md` 实现 2 个正交改进模块（可优先从零重训快筛的 **UA-MPPI** 切入验证 `mw-door-open` 波动问题），完成 `E0–E3` 主对比与消融实验。
-  - 补充 Tier 2 文献精读笔记，并将 `docs/03-proposal-outline.md` 中早期状态快照与实测基线进展同步更新，补充训练曲线与失败案例可视化素材至 `assets/`。
+  - 待用户明确具体方案细节后，在 `src/wm_robot/hooks/` 与 `src/tdmpc2/` 实现选定改进模块并完成 `E0–E3` 主对比、消融与 OOD 扰动实验。
+  - 补充论文第 1/3/4/5 章正文、训练曲线与失败案例可视化素材至 `assets/`。
 
 ---
 

@@ -66,7 +66,7 @@ $$
 
 结合本机实测环境（见 `experiments/env-info.md`）：
 
-1. **硬件与磁盘约束匹配**：本机为 `RTX 5060 Laptop 8 GB VRAM`、根分区剩余约 `56G`。TD-MPC2 在线 RL 无需下载数十 GB 离线轨迹数据集，显存与磁盘压力显著小于 DINO-WM（后者依赖从 OSF 下载离线数据集）。
+1. **硬件与磁盘约束匹配**：本机为 `RTX 5060 Laptop 8 GB VRAM`、根分区最新实测剩余约 `53G`（初测搭环境后为 `56G`）。TD-MPC2 在线 RL 无需下载数十 GB 离线轨迹数据集，显存与磁盘压力显著小于 DINO-WM（后者依赖从 OSF 下载离线数据集）。
 2. **3D 机械臂环境开箱适配度**：`gaoyuezhou/dino_wm` 官方 `env/` 主要覆盖 `pointmaze`、`pusht`（2D）、`wall`、`deformable_env`（需旧版 PyFleX Docker），且官方环境停留在 Python 3.9，缺少现代 MuJoCo 3D 机械臂操作套件；而 `nicklashansen/tdmpc2` 已更新至 Python 3.11 + `torch==2.7.1`，并可直接配合现代 `metaworld` v3 开展 3D 机械臂到达/开关门/推拉/抓取操作实验。
 3. **消融清晰度与闭环速度**：TD-MPC2 的单步规划延迟远低于在 patch token 序列上跑完整 ViT 自回归 + CEM 的耗时，可在单卡 8GB 上完成多 seed（$\ge 3$）主对比与模块消融实验。
 

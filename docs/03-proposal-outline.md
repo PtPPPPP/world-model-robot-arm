@@ -51,24 +51,24 @@
 
 ## 2. 国内外研究现状与技术范式对比
 
-2022–2026 年，面向机器人操作的世界模型研究呈现出从**像素级重建**向**去解码器表征预测**及**动作条件视频基础模型**演进的趋势。以下按四大主流技术范式进行系统梳理与横向对比（文献 arXiv 编号均来自已核实的 `papers/reading-list.md`）。
+2022–2026 年，面向机器人操作的世界模型研究呈现出从**像素级重建**向**去解码器表征预测**及**动作条件视频基础模型**演进的趋势。以下按四大主流技术范式进行系统梳理与横向对比（所有引用统一对齐 `papers/references.bib` 已核验条目）。
 
 ### 2.1 四大技术范式概述
 
 1. **重建式世界模型（Reconstruction-based World Models）**  
-   以 **DreamerV3**（arXiv:`2301.04104`）和 **DayDreamer**（arXiv:`2206.14176`）为代表，通过循环状态空间模型（RSSM）与像素重建解码器学习离散潜状态表征，并在想象轨迹中训练 Actor-Critic 策略。DreamerV3 引入 `symlog` 归一化与跨领域稳定化技巧，显著降低了超参调优门槛；DayDreamer 进一步将世界模型应用于真实物理机器人（含机械臂）的异步在线学习。此类方法样本效率高、可视化直观，但解码器重建会消耗模型容量拟合背景纹理，对视觉干扰敏感。
+   以 **DreamerV3** `[@hafner2023dreamerv3]`（*Nature* 2025，`arXiv:2301.04104`）和 **DayDreamer** `[@wu2022daydreamer]`（CoRL 2022，`arXiv:2206.14176`）为代表，通过循环状态空间模型（RSSM）与像素重建解码器学习离散潜状态表征，并在想象轨迹中训练 Actor-Critic 策略。DreamerV3 引入 `symlog` 归一化与跨领域稳定化技巧，显著降低了超参调优门槛；DayDreamer 进一步将世界模型应用于真实物理机器人（含机械臂）的异步在线学习。此类方法样本效率高、可视化直观，但解码器重建会消耗模型容量拟合背景纹理，对视觉干扰敏感。
 2. **隐空间判别式世界模型（Decoder-free / Implicit Latent World Models）**  
-   以 **TD-MPC2**（arXiv:`2310.16828`）为代表，彻底摒弃像素重建解码器，仅围绕**与决策控制直接相关的信号**（潜状态多步一致性、奖励预测、终端 Q 价值与策略先验）端到端训练五组件隐空间世界模型，配合 `SimNorm` 单纯形归一化与 `symlog two-hot` 分布回归提升训练稳定性，在决策时刻使用 MPPI 搜索最优动作序列。该范式在连续控制与 3D 机械臂操作上兼顾低算力需求（单卡 8 GB 友好）、高推理速度与清晰的可消融结构，但跨未见场景的零样本泛化能力弱于大模型方案。
+   以 **TD-MPC** `[@hansen2022tdmpc]` 与 **TD-MPC2** `[@hansen2024tdmpc2]`（ICLR 2024 Spotlight，`arXiv:2310.16828`）为代表，彻底摒弃像素重建解码器，仅围绕**与决策控制直接相关的信号**（潜状态多步一致性、奖励预测、终端 Q 价值与策略先验）端到端训练五组件隐空间世界模型，配合 `SimNorm` `[@lavoie2023simnorm]` 单纯形归一化与 `symlog two-hot` 分布回归提升训练稳定性，在决策时刻使用信息论驱动的 MPPI `[@williams2017mppi]` 搜索最优动作序列。后续工作（如 MoDem `[@hansen2022modem]`、FOWM `[@feng2023fowm]`、TD-M(PC)$^2$ `[@lin2025tdmpc2constraint]`、BMPC `[@wang2025bmpc]`、EfficientTDMPC `[@evers2026efficienttdmpc]` 等）进一步拓展了示范冷启动、策略约束与悲观重分析。该范式在连续控制与 3D 机械臂操作上兼顾低算力需求（单卡 8 GB 友好）、高推理速度与清晰的可消融结构，但跨未见场景的零样本泛化能力弱于大模型方案。
 3. **冻结预训练视觉表征式世界模型（Pre-trained Visual Feature / JEPA World Models）**  
-   以 **DINO-WM**（arXiv:`2411.04983`）、**V-JEPA 2 / V-JEPA 2-AC**（arXiv:`2506.09985`）和 **V-JEPA 2.1**（arXiv:`2603.14482`）为代表，冻结大规模自监督视觉或视频编码器（如 DINOv2 或视频 JEPA 骨干），仅在 patch 或时空特征空间中学习动作条件动力学预测器，并结合目标图像驱动的 CEM 进行零样本测试时规划。其中 DINO-WM 在 2D 推块/迷宫等任务上无需奖励工程即可规划，但官方开源环境不含开箱即用的 3D 机械臂任务且依赖离线轨迹数据集；V-JEPA 2 / 2.1 则展示了互联网无标注视频预训练向机器人规划迁移的潜力，但预训练与微调算力门槛极高。
+   以 **DINO-WM** `[@zhou2025dinowm]`（ICML 2025，`arXiv:2411.04983`）、**V-JEPA 2 / V-JEPA 2-AC** `[@assran2025vjepa2]`（`arXiv:2506.09985`）和 **V-JEPA 2.1** `[@murlabadia2026vjepa21]`（`arXiv:2603.14482`）为代表，冻结大规模自监督视觉或视频编码器（如 DINOv2 `[@oquab2023dinov2]` 或视频 JEPA `[@bardes2024vjepa]` 骨干），仅在 patch 或时空特征空间中学习动作条件动力学预测器，并结合目标图像驱动的 CEM 进行零样本测试时规划。其中 DINO-WM 在 2D 推块/迷宫等任务上无需奖励工程即可规划，但官方开源环境不含开箱即用的 3D 机械臂任务且依赖离线轨迹数据集；V-JEPA 2 / 2.1 则展示了互联网无标注视频预训练向机器人规划迁移的潜力，但预训练与微调算力门槛极高。
 4. **动作条件视频生成式世界模型（Action-Conditioned Video Generation World Models）**  
-   以 **IRASim**（arXiv:`2406.14540`）和 **RoboDreamer**（arXiv:`2404.12377`）为代表，利用扩散 Transformer（DiT）或可组合视频扩散模型直接生成受机器人动作/语言指令条件的未来视频帧。例如 IRASim 设计了帧级动作条件模块（`Frame-Ada`）增强动作-画面对齐，RoboDreamer 将自然语言指令分解为可组合原语以泛化至未见动作组合。前沿线索还包括 *NVIDIA Cosmos*、*EnerVerse*、*DreamGen* 与融合世界知识预测的 *DreamVLA*（均为 Tier 3 概念线索，本文不引用未核实编号）。此类方法具备极强的合成数据引擎潜力，但训练与推理成本极高，单卡 8 GB 难以支撑完整闭环训练，且评测指标（如视觉质量）与物理可执行性之间存在显著鸿沟（前沿线索如 *RoboWM-Bench* 所关注的问题）。
+   以 **IRASim** `[@zhu2025irasim]`（ICCV 2025，`arXiv:2406.14540`）和 **RoboDreamer** `[@zhou2024robodreamer]`（ICML 2024，`arXiv:2404.12377`）为代表，利用扩散 Transformer（DiT）或可组合视频扩散模型直接生成受机器人动作/语言指令条件的未来视频帧。例如 IRASim 设计了帧级动作条件模块（`Frame-Ada`）增强动作-画面对齐，RoboDreamer 将自然语言指令分解为可组合原语以泛化至未见动作组合。2025 年以来经核验的前沿代表还包括 **NVIDIA Cosmos** `[@nvidia2025cosmos]`、**EnerVerse** `[@huang2025enerverse]`（NeurIPS 2025）、**DreamGen** `[@jang2025dreamgen]` 与融合世界知识预测的 **DreamVLA** `[@zhang2025dreamvla]`。此类方法具备极强的合成数据引擎潜力，但训练与推理成本极高，单卡 8 GB 难以支撑完整闭环训练，且评测指标（如视觉质量）与物理可执行性之间存在显著鸿沟（参见 **WorldEval** `[@li2025worldeval]` 与 **RoboWM-Bench** `[@jiang2026robowmbench]`）。
 
 ### 2.2 四大范式横向对比表
 
 | 对比维度 | 重建式世界模型 | 隐空间判别式世界模型（**本课题选用**） | 冻结预训练视觉表征式 | 动作条件视频生成式 |
 | --- | --- | --- | --- | --- |
-| **典型代表（已核实 arXiv）** | DreamerV3 (`2301.04104`)<br>DayDreamer (`2206.14176`) | **TD-MPC2 (`2310.16828`)** | DINO-WM (`2411.04983`)<br>V-JEPA 2 (`2506.09985`)<br>V-JEPA 2.1 (`2603.14482`) | IRASim (`2406.14540`)<br>RoboDreamer (`2404.12377`) |
+| **典型代表（已核验 BibTeX）** | DreamerV3 `[@hafner2023dreamerv3]`<br>DayDreamer `[@wu2022daydreamer]` | **TD-MPC2 `[@hansen2024tdmpc2]`**<br>TD-MPC `[@hansen2022tdmpc]` / BMPC `[@wang2025bmpc]` | DINO-WM `[@zhou2025dinowm]`<br>V-JEPA 2 `[@assran2025vjepa2]`<br>V-JEPA 2.1 `[@murlabadia2026vjepa21]` | IRASim `[@zhu2025irasim]` / RoboDreamer `[@zhou2024robodreamer]`<br>Cosmos `[@nvidia2025cosmos]` / EnerVerse `[@huang2025enerverse]` |
 | **核心预测空间** | 离散/连续隐状态 + 像素图像重建 | 紧致隐状态 $z_t$（无像素解码器） | 冻结视觉/视频骨干的 patch/时空特征 | 像素或视频潜在扩散空间 |
 | **决策机制** | 想象轨迹训练 Actor-Critic | **MPPI 测试时规划 + 策略先验 + 终端 Q** | 目标图驱动 CEM 测试时规划 | 规划/策略评测/合成数据引擎 |
 | **3D 机械臂开箱适配** | 中（需配置渲染与解码器超参） | **高（官方直接支持 Meta-World）** | DINO-WM 官方无现成 3D 机械臂环境 | 低（需大规模视频数据集与适配） |
@@ -78,7 +78,7 @@
 
 ### 2.3 选型论证：为何本课题锁定 `TD-MPC2` + `Meta-World v3`
 
-结合本机实测约束（`RTX 5060 Laptop 8151 MiB VRAM`、`30 GiB RAM`、根分区剩余空间约 `50–56 GB` 级且需避免大体积离线数据）与本科毕设“闭环完整、消融清晰、如期交付”的目标：
+结合本机实测约束（`RTX 5060 Laptop 8151 MiB VRAM`、`30 GiB RAM`、根分区剩余空间约 `53G` 且需避免大体积离线数据）与本科毕设“闭环完整、消融清晰、如期交付”的目标：
 
 - 相比**动作条件视频生成式**与 **V-JEPA 2 路线**：本机 8 GB 显存无法支撑训练/微调，不适合作为主实验载体（可在综述与展望章节作范式对比与延伸讨论）。
 - 相比 **DINO-WM**：尽管前沿度高，但其官方仓库环境偏旧（Python `3.9.19`）且 `env/` 不含现成 3D 机械臂操作环境，需额外自行构建 3D 数据采集与规划封装，会挤压核心改进与多 seed 消融时间。
@@ -213,7 +213,7 @@ flowchart LR
 | CPU / 内存 | `Intel Core Ultra 5 225H`（14 逻辑核）/ `30 GiB RAM` | 已实测 |
 | GPU / 显存 | `NVIDIA GeForce RTX 5060 Laptop GPU`（`8151 MiB`, `sm_120`） | 已实测 |
 | 驱动 / CUDA | Driver `595.112.07`，Driver CUDA `13.2`（PyTorch 内置 `cu128` 运行时） | 已实测 |
-| 存储约束 | 根分区 `/` 总计 `295G`（基础环境搭建后剩余 `56G`，装齐基线依赖后以 `experiments/env-info.md` 最新记录为准） | 已实测（需持续控制日志与权重体积） |
+| 存储约束 | 根分区 `/` 总计 `295G`（安装基线依赖并跑完首批 50k 步基线后剩余 `53G` / `82%`，详见 `experiments/env-info.md`） | 已实测（需持续控制日志与权重体积） |
 | 隔离 Python 环境 | `uv` 管理 `.venv/`：`CPython 3.11.18` | 已实测 |
 | 核心依赖版本 | `torch==2.7.1+cu128`、`mujoco==3.3.0`、`gymnasium==1.4.0`、`metaworld==3.1.2`、`numpy==1.26.4`、`tensordict==0.8.3`、`torchrl==0.8.1` | 已实测 |
 | 渲染后端 | `MUJOCO_GL=egl`（`libEGL_nvidia.so.0` 可用），`corner2` 相机 `384×384` | 已验证 |
@@ -334,15 +334,46 @@ flowchart LR
   1. 完整覆盖 5 个 `Meta-World v3` 分层任务的交叉对比（含 `mw-pick-place` 深入分析）；
   2. 补充一个经典无模型 RL 基线（如 SAC）或不同世界模型范式（如 DreamerV3）的同预算对照实验。
 
-### 7.2 参考文献（仅列 `papers/reading-list.md` 已核实 arXiv 编号条目）
+### 7.2 参考文献（GB/T 7714-2015 · 全部条目已与 `papers/references.bib` 核验对齐）
 
-1. Hansen, N., Su, H., & Wang, X. (2023/2024). *TD-MPC2: Scalable, Robust World Models for Continuous Control*. arXiv:`2310.16828`. <https://arxiv.org/abs/2310.16828> （官方代码：<https://github.com/nicklashansen/tdmpc2>）
-2. Zhou, G., Pan, H., LeCun, Y., & Pinto, L. (2024/2025). *DINO-WM: World Models on Pre-trained Visual Features enable Zero-shot Planning*. arXiv:`2411.04983`. <https://arxiv.org/abs/2411.04983> （官方代码：<https://github.com/gaoyuezhou/dino_wm>）
-3. Hafner, D., Pasukonis, J., Ba, J., & Lillicrap, T. (2023). *Mastering Diverse Domains through World Models* (DreamerV3). arXiv:`2301.04104`. <https://arxiv.org/abs/2301.04104> （官方代码：<https://github.com/danijar/dreamerv3>）
-4. Wu, P., Escontrela, A., Hafner, D., Goldberg, K., & Abbeel, P. (2022). *DayDreamer: World Models for Physical Robot Learning*. arXiv:`2206.14176`. <https://arxiv.org/abs/2206.14176> （官方代码：<https://github.com/danijar/daydreamer>）
-5. *V-JEPA 2: Self-Supervised Video Models Enable Understanding, Prediction and Planning* (2025). arXiv:`2506.09985`. <https://arxiv.org/abs/2506.09985> （官方代码：<https://github.com/facebookresearch/vjepa2>）
-6. *V-JEPA 2.1: Unlocking Dense Features in Video Self-Supervised Learning* (2026). arXiv:`2603.14482`. <https://arxiv.org/abs/2603.14482>
-7. *IRASim: A Fine-Grained World Model for Robot Manipulation* (2024). arXiv:`2406.14540`. <https://arxiv.org/abs/2406.14540> （官方代码：<https://github.com/bytedance/IRASim>）
-8. *RoboDreamer: Learning Compositional World Models for Robot Imagination* (2024). arXiv:`2404.12377`. <https://arxiv.org/abs/2404.12377> （官方代码：<https://github.com/UMass-Embodied-AGI/robodreamer>）
+> **核验说明**：以下 32 篇开题核心参考文献均已于 `2026-12-28` 通过 `export.arxiv.org` API 或 IEEE DOI 逐条核验标题、作者、年份与编号（完整 59 篇文献库见 `papers/references.bib` 与 `papers/bibliography.md`）。
 
-> **注**：仅以概念形式提及、尚未核实具体 arXiv 编号与全文的 Tier 3 前沿线索（`NVIDIA Cosmos`、`EnerVerse`、`DreamGen`、`DreamVLA`、`RoboWM-Bench`）及仿真基准文档（`Meta-World`、`ManiSkill3`、`LIBERO / LIBERO-Plus`、`RLBench`、`RoboTwin / RoboTwin 2.0`）将在后续精读与论文定稿阶段定向核验官方引用后再补入正式参考文献列表。另外，上文条目 5–8 仅保留 `papers/reading-list.md` 已核实的标题与编号，待全文精读后再补齐完整作者列表，严禁凭记忆编造。
+**一、世界模型与连续控制奠基 / 核心基线**
+1. **[hansen2024tdmpc2]** Nicklas Hansen, Hao Su, Xiaolong Wang. TD-MPC2: Scalable, Robust World Models for Continuous Control[C] // International Conference on Learning Representations (ICLR). 2024. (arXiv:`2310.16828`, 代码：<https://github.com/nicklashansen/tdmpc2>)
+2. **[hansen2022tdmpc]** Nicklas Hansen, Xiaolong Wang, Hao Su. Temporal Difference Learning for Model Predictive Control[C] // Proceedings of the 39th International Conference on Machine Learning (ICML). 2022. (arXiv:`2203.04955`)
+3. **[hafner2023dreamerv3]** Danijar Hafner, Jurgis Pasukonis, Jimmy Ba, et al. Mastering Diverse Domains through World Models[J]. Nature, 2025. (arXiv:`2301.04104`, 代码：<https://github.com/danijar/dreamerv3>)
+4. **[wu2022daydreamer]** Philipp Wu, Alejandro Escontrela, Danijar Hafner, et al. DayDreamer: World Models for Physical Robot Learning[C] // Conference on Robot Learning (CoRL). 2022. (arXiv:`2206.14176`, 代码：<https://github.com/danijar/daydreamer>)
+5. **[williams2017mppi]** Grady Williams, Nolan Wagener, Brian Goldfain, et al. Information theoretic MPC for model-based reinforcement learning[C] // 2017 IEEE International Conference on Robotics and Automation (ICRA). 2017: 1714-1721. (DOI:`10.1109/ICRA.2017.7989202`)
+6. **[lavoie2023simnorm]** Samuel Lavoie, Christos Tsirigotis, Max Schwarzer, et al. Simplicial Embeddings in Self-Supervised Learning and Downstream Classification[C] // International Conference on Learning Representations (ICLR). 2023. (arXiv:`2204.00616`)
+7. **[janner2019mbpo]** Michael Janner, Justin Fu, Marvin Zhang, et al. When to Trust Your Model: Model-Based Policy Optimization[C] // Advances in Neural Information Processing Systems (NeurIPS). 2019. (arXiv:`1906.08253`)
+8. **[chua2018pets]** Kurtland Chua, Roberto Calandra, Rowan McAllister, et al. Deep Reinforcement Learning in a Handful of Trials using Probabilistic Dynamics Models[C] // Advances in Neural Information Processing Systems (NeurIPS). 2018. (arXiv:`1805.12114`)
+
+**二、TD-MPC 家族演进与不确定性悲观控制**
+9. **[hansen2022modem]** Nicklas Hansen, Yixin Lin, Hao Su, et al. MoDem: Accelerating Visual Model-Based Reinforcement Learning with Demonstrations[C] // International Conference on Learning Representations (ICLR). 2023. (arXiv:`2212.05698`)
+10. **[feng2023fowm]** Yunhai Feng, Nicklas Hansen, Ziyan Xiong, et al. Finetuning Offline World Models in the Real World[C] // Conference on Robot Learning (CoRL). 2023. (arXiv:`2310.16029`)
+11. **[lin2025tdmpc2constraint]** Haotian Lin, Pengcheng Wang, Jeff Schneider, et al. TD-M(PC)$^2$: Improving Temporal Difference MPC Through Policy Constraint[EB/OL]. arXiv:`2502.03550`, 2025.
+12. **[wang2025bmpc]** Yuhang Wang, Hanwei Guo, Sizhe Wang, et al. Bootstrapped Model Predictive Control[C] // International Conference on Learning Representations (ICLR). 2025. (arXiv:`2503.18871`)
+13. **[evers2026efficienttdmpc]** Thomas Evers, Cristian Meo, Wendelin Bohmer, et al. EfficientTDMPC: Improved MPC Objectives for Sample-Efficient Continuous Control[EB/OL]. arXiv:`2605.16692`, 2026.
+14. **[yu2020mopo]** Tianhe Yu, Garrett Thomas, Lantao Yu, et al. MOPO: Model-based Offline Policy Optimization[C] // Advances in Neural Information Processing Systems (NeurIPS). 2020. (arXiv:`2005.13239`)
+15. **[chen2021redq]** Xinyue Chen, Che Wang, Zijian Zhou, et al. Randomized Ensembled Double Q-Learning: Learning Fast Without a Model[C] // International Conference on Learning Representations (ICLR). 2021. (arXiv:`2101.05982`)
+
+**三、冻结预训练表征 / JEPA 世界模型与视频生成世界模型**
+16. **[oquab2023dinov2]** Maxime Oquab, Timothée Darcet, Théo Moutakanni, et al. DINOv2: Learning Robust Visual Features without Supervision[EB/OL]. arXiv:`2304.07193`, 2023.
+17. **[bardes2024vjepa]** Adrien Bardes, Quentin Garrido, Jean Ponce, et al. Revisiting Feature Prediction for Learning Visual Representations from Video[EB/OL]. arXiv:`2404.08471`, 2024.
+18. **[zhou2025dinowm]** Gaoyue Zhou, Hengkai Pan, Yann LeCun, et al. DINO-WM: World Models on Pre-trained Visual Features enable Zero-shot Planning[C] // Proceedings of the 42nd International Conference on Machine Learning (ICML). 2025. (arXiv:`2411.04983`, 代码：<https://github.com/gaoyuezhou/dino_wm>)
+19. **[assran2025vjepa2]** Mido Assran, Adrien Bardes, David Fan, et al. V-JEPA 2: Self-Supervised Video Models Enable Understanding, Prediction and Planning[EB/OL]. arXiv:`2506.09985`, 2025. (代码：<https://github.com/facebookresearch/vjepa2>)
+20. **[murlabadia2026vjepa21]** Lorenzo Mur-Labadia, Matthew Muckley, Amir Bar, et al. V-JEPA 2.1: Unlocking Dense Features in Video Self-Supervised Learning[EB/OL]. arXiv:`2603.14482`, 2026.
+21. **[zhu2025irasim]** Fangqi Zhu, Hongtao Wu, Song Guo, et al. IRASim: A Fine-Grained World Model for Robot Manipulation[C] // Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV). 2025. (arXiv:`2406.14540`, 代码：<https://github.com/bytedance/IRASim>)
+22. **[zhou2024robodreamer]** Siyuan Zhou, Yilun Du, Jiaben Chen, et al. RoboDreamer: Learning Compositional World Models for Robot Imagination[C] // Proceedings of the 41st International Conference on Machine Learning (ICML). 2024. (arXiv:`2404.12377`, 代码：<https://github.com/UMass-Embodied-AGI/robodreamer>)
+23. **[nvidia2025cosmos]** NVIDIA, Niket Agarwal, et al. Cosmos World Foundation Model Platform for Physical AI[EB/OL]. arXiv:`2501.03575`, 2025.
+24. **[huang2025enerverse]** Siyuan Huang, Liliang Chen, Pengfei Zhou, et al. EnerVerse: Envisioning Embodied Future Space for Robotics Manipulation[C] // Advances in Neural Information Processing Systems (NeurIPS). 2025. (arXiv:`2501.01895`)
+25. **[jang2025dreamgen]** Joel Jang, Seonghyeon Ye, Zongyu Lin, et al. DreamGen: Unlocking Generalization in Robot Learning through Video World Models[EB/OL]. arXiv:`2505.12705`, 2025.
+26. **[zhang2025dreamvla]** Wenyao Zhang, Hongsi Liu, Zekun Qi, et al. DreamVLA: A Vision-Language-Action Model Dreamed with Comprehensive World Knowledge[EB/OL]. arXiv:`2507.04447`, 2025.
+
+**四、仿真平台、评测基准与综述**
+27. **[todorov2012mujoco]** Emanuel Todorov, Tom Erez, Yuval Tassa. MuJoCo: A physics engine for model-based control[C] // 2012 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS). 2012: 5026-5033. (DOI:`10.1109/IROS.2012.6386109`)
+28. **[yu2019metaworld]** Tianhe Yu, Deirdre Quillen, Zhanpeng He, et al. Meta-World: A Benchmark and Evaluation for Multi-Task and Meta Reinforcement Learning[C] // Conference on Robot Learning (CoRL). 2019. (arXiv:`1910.10897`)
+29. **[mclean2025metaworldplus]** Reginald McLean, Evangelos Chatzaroulas, Luc McCutcheon, et al. Meta-World+: An Improved, Standardized, RL Benchmark[C] // Advances in Neural Information Processing Systems (NeurIPS), Datasets and Benchmarks Track. 2025. (arXiv:`2505.11289`)
+30. **[li2025worldeval]** Yaxuan Li, Yichen Zhu, Junjie Wen, et al. WorldEval: World Model as Real-World Robot Policies Evaluator[EB/OL]. arXiv:`2505.19017`, 2025.
+31. **[jiang2026robowmbench]** Feng Jiang, Yang Chen, Kyle Xu, et al. RoboWM-Bench: A Benchmark for Evaluating World Models in Robotic Manipulation[EB/OL]. arXiv:`2604.19092`, 2026.
+32. **[hou2026robotwmsurvey]** Bohan Hou, Gen Li, Jindou Jia, et al. World Model for Robot Learning: A Comprehensive Survey[EB/OL]. arXiv:`2605.00080`, 2026.

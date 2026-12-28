@@ -135,7 +135,74 @@ mujoco: 4.2.0 gymnasium: 1.4.0 numpy: 1.26.4 scipy: 1.17.1 matplotlib: 3.11.2 im
   - `compile=true`（预热后）：`update=1.37s`（`13.7ms/upd`），`act=1.63s`（`16.3ms/act`），合计 **`3.00s/100步`**，PyTorch `peak_alloc=178.0MB`。
   - 结论：`train.py` 已开启 TF32（`set_float32_matmul_precision('high')`），实测 `compile=false` 稳态速度已达 `~3.0s/100步`（如 `smoke_mw_reach` 中 `I:1100→1500` 每 100 步 `3s`），且无 ~160s 编译预热开销与 dynamo 重编译风险，因此**正式基线统一选用 `compile=false`**。
 
-### 5.4 尚未验证项
+### 5.4 mw-reach 独立复测（2026-12-28，纯仿真）
+
+从项目根目录执行。复查 `nvidia-smi`、`lsb_release -a`、`df -h`、`python3 --version`，系统为 Ubuntu 24.04.5 LTS，根分区剩余 53G，系统 Python 3.12.3。沿用项目 `.venv`（Python 3.11.18，`include-system-site-packages = false`），未安装或降级任何包。
+
+```bash
+git -C src/tdmpc2 remote -v
+git -C src/tdmpc2 rev-parse HEAD
+git -C src/tdmpc2 diff HEAD | cmp - src/patches/tdmpc2-metaworld-v3.patch
+uv pip check --python .venv/bin/python
+.venv/bin/python -c "import torch; print(torch.__version__,torch.cuda.is_available(),torch.cuda.get_device_name(0),torch.cuda.get_device_capability(0)); x=torch.ones(64,64,device='cuda'); print((x@x).unique())"
+.venv/bin/python -c "from importlib.metadata import requires; print(requires('metaworld')[:3])"
+```
+
+- 已有克隆的 `origin` 为 `https://github.com/nicklashansen/tdmpc2.git`，HEAD 与 §5.3 一致，`cmp` 返回 0。三处改动与保存在主仓库的补丁逐字节一致。没有重新克隆或覆盖已有修改。
+- `uv pip check` 检查 89 个包，未发现已安装依赖冲突。PyTorch `2.7.1+cu128` 返回 `True`，RTX 5060 Laptop 算力 `(12, 0)`，矩阵乘积唯一值为 `64.`（`cuda:0`）。
+- 对照上游 `docker/environment.yaml`，其 `gymnasium==0.29.1`、`mujoco==3.1.2` 与已安装的 `metaworld==3.1.2` 在 Python 3.11 上声明的 `gymnasium>=1.1`、`mujoco==3.3.0` 冲突。实跑沿用 `gymnasium==1.4.0`、`mujoco==3.3.0`。
+
+单独探测上游未打补丁的环境模块及其 v2 导入，以下两条命令各自退出 1，分别报 `ModuleNotFoundError: No module named 'gym'` 和 `ImportError: cannot import name 'ALL_V2_ENVIRONMENTS_GOAL_OBSERVABLE'`。训练均使用已适配的 v3 接口。
+
+```bash
+git -C src/tdmpc2 show HEAD:tdmpc2/envs/metaworld.py | MUJOCO_GL=egl PYTHONPATH=src/tdmpc2/tdmpc2 .venv/bin/python -
+.venv/bin/python -c "from metaworld.envs import ALL_V2_ENVIRONMENTS_GOAL_OBSERVABLE"
+```
+
+**训练与监控**　两轮分别在 `logs/mw-reach/1/smoke_mw_reach_recheck_1840/` 和 `logs/mw-reach/1/smoke_mw_reach_recheck_1841/` 留存 `run.sh`、`train.log`、`result.txt`、`before.csv`、`gpu.csv`、`process.csv` 和训练产物（本地 `logs/` 不进 Git）。以下将第二轮建目录命令与实跑脚本合并，第一轮仅将实验名后缀改为 `1840`。复跑时请将两处 `1841` 换成同一个新后缀，保存为 Bash 脚本后执行。
+
+```bash
+#!/usr/bin/env bash
+set -eu
+run=logs/mw-reach/1/smoke_mw_reach_recheck_1841
+mkdir "$run"
+test ! -e "$run/train.log"
+nvidia-smi -i 0 --query-gpu=timestamp,name,memory.used,memory.total --format=csv > "$run/before.csv"
+start=$(date +%s.%N)
+MUJOCO_GL=egl .venv/bin/python -u src/tdmpc2/tdmpc2/train.py task=mw-reach obs=state steps=1500 eval_freq=1500 eval_episodes=1 enable_wandb=false save_video=true save_agent=true compile=false seed=1 exp_name=smoke_mw_reach_recheck_1841 > "$run/train.log" 2>&1 &
+pid=$!
+nvidia-smi -i 0 --query-gpu=timestamp,memory.used --format=csv,noheader,nounits -lms 250 > "$run/gpu.csv" &
+gpu=$!
+nvidia-smi -i 0 --query-compute-apps=timestamp,pid,used_gpu_memory --format=csv,noheader,nounits -lms 250 > "$run/process.csv" &
+apps=$!
+rc=0
+wait "$pid" || rc=$?
+end=$(date +%s.%N)
+kill "$gpu" "$apps" || true
+wait "$gpu" "$apps" || true
+awk -v start="$start" -v end="$end" -v pid="$pid" -v rc="$rc" 'BEGIN {printf "pid=%s exit=%s wall=%.3fs\n",pid,rc,end-start}' | tee "$run/result.txt"
+cat "$run/before.csv" "$run/train.log"
+exit "$rc"
+```
+
+| 后缀 | 训练 PID | 退出码 | 墙钟耗时 | 训练进程峰值（样本数） | 整卡峰值（样本数） |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `1840` | 36275 | 0 | 37.756 s | 575 MiB（143） | 764 MiB（151） |
+| `1841` | 36688 | 0 | 67.610 s | 575 MiB（259） | 607 MiB（270） |
+
+两轮启动前整卡均为 15 / 8151 MiB。按 250 ms 间隔采样，进程列仅统计训练 PID，均取采样最大值。首轮 CUDA 矩阵自检与训练短暂重叠，另一个进程（PID 36570）有两条 152 MiB 记录。第二轮仅采到训练 PID，整卡占用以该轮为参考。两轮耗时差异原因未核实。
+
+**结果**　两轮日志均出现 `Pretraining agent on seed data...` 和 `Training completed successfully`。任务为 Meta-World `reach-v3-goal-observable`，状态维度 39，动作维度 4，每回合 100 步。将评估间隔从 §5.3 的 1000 改为 1500，覆盖预训练后的评估。两轮 `eval.csv` 读数相同：
+
+```csv
+step,episode_reward,episode_success
+0.0,121.01879119873047,0.0
+1500.0,1055.8822021484375,0.0
+```
+
+两个 `models/final.pt` 均为 43,090,991 字节，经 `torch.load(..., map_location="cpu", weights_only=True)` 读取，各有 72 个张量，逐一通过 `torch.isfinite` 检查。两轮的 `eval_video/{0,1500}.mp4` 经 `ffprobe -count_frames` 检查均为 384×384、101 帧。**仿真训练、评估、保存和录像通过，评估回合均未达成任务目标**。同一 seed 重跑，每个评估点仅 1 回合，不用于推断策略成功率。
+
+### 5.5 尚未验证项
 - 尚未验证 ManiSkill3 / SAPIEN 的 Vulkan 渲染（当前仅验证了 `libvulkan.so.1` 存在，未在 Python 侧实测）。
 - 首批单 seed（`seed=1`）50k 步基线（`mw-reach`、`mw-door-open`）已完成并记录于 [experiments/baseline-tdmpc2.md](baseline-tdmpc2.md)；多 seed（`>= 3`）统计与更高难度任务（`mw-drawer-open`、`mw-push`、`mw-pick-place`）尚待运行。
 
