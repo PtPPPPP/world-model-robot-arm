@@ -17,6 +17,7 @@
 ]{geometry}
 \usepackage{setspace}
 \setstretch{1.4}
+\setlength{\emergencystretch}{3em}
 
 % ---------- 2. 数学、符号与定理环境 ----------
 \usepackage{amsmath,amssymb,amsthm,mathtools,bm}
@@ -35,7 +36,7 @@
   ItalicFont     = lmsans10-oblique.otf,
   BoldItalicFont = lmsans10-boldoblique.otf,
 ]
-\setmonofont{lmmono10-regular.otf}
+\setmonofont{lmmono10-regular.otf}[BoldFont=lmmono10-regular.otf, BoldFeatures={FakeBold=1.5}]
 
 % 中文（Ubuntu 24.04 本机已通过 fc-query 核验）：
 % Noto*.ttc 中 FontIndex=0 为 JP、FontIndex=2 为 SC（Noto Sans Mono CJK SC 为 FontIndex=7）。
@@ -207,5 +208,5 @@
 \DeclareMathOperator{\clip}{clip}
 \DeclareMathOperator{\KL}{D_{\mathrm{KL}}}
 % 常用环境与项目术语缩写
-\newcommand{\tdmpc}{\textsc{TD-MPC2}}
+\newcommand{\tdmpc}{\textnormal{TD-MPC2}}
 \newcommand{\mwv}{\text{Meta-World~v3}}

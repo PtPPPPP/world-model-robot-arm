@@ -7,7 +7,21 @@
 \chapter{相关工作与理论基础}
 \label{chap:related}
 
-本章围绕“世界模型在机械臂操作中的应用”建立统一的形式化语言与学术脉络，系统对比四大主流技术范式的演进规律，深入剖析接触丰富操作中的规划不确定性与长时程动力学一致性研究进展，并综述主流仿真基准与评测指标体系，从而为本文选定 \tdmpc{} 与 \mwv{} 基线及后续正交改进设计提供理论依据。全文所述结论均严格限定于纯物理仿真语境（不含真机部署结论）。
+\section{从机械臂示教到视觉语言动作模型}
+
+机械臂可以重复执行人工示教的轨迹。当物体初始位置变化时，控制器还需要判断当前场景与示教场景有何不同。视觉预见研究使用机器人交互视频预测不同动作下的后续画面，并利用预测结果选择动作~\cite{finn2017visualforesight}。另一条路线从示范中学习观测到动作的对应关系，例如扩散策略在观测条件下生成一段连续动作~\cite{chi2023diffusionpolicy}。两条路线都把感知、决策与环境反馈连接起来，区别在于学习时要预测什么。
+
+\subsection{语言模型与多模态感知}
+
+Transformer 利用注意力机制对序列中不同位置之间的关系进行建模~\cite{vaswani2017attention}。GPT-3 展示了大规模预训练语言模型利用上下文示例完成多种语言任务的能力~\cite{brown2020gpt3}。要让机械臂执行“打开左边的门”，还需要把指令中的方位与实际场景联系起来。CLIP 将配对图像和文本分别编码，在同一批样本中提高正确图文配对相对于其他组合的相似度~\cite{radford2021clip}。这种训练提供了语义对应关系，实际控制还需要把目标位置与机械臂自身状态联系起来。
+
+以相机图像和关节测量为例，图像给出把手相对画面的方位，本体感知给出机械臂当前构型。若用几何方法估计把手与末端的相对位置，需要对齐采样时间并将测量转换到同一坐标系。若用学习方法融合信息，可以将视觉特征、指令表示和机器人状态作为条件，从示范中学习下一段动作。两种方式都需要处理观测滞后，尤其是在把手随接触发生移动的阶段。
+
+\subsection{从指令生成动作与预测动作后果}
+
+视觉语言动作模型（Vision-Language-Action Model，VLA）通常以图像和任务指令为条件生成机器人动作。RT-2 把离散化的动作表示为词元，将机器人轨迹和视觉语言任务共同用于微调~\cite{zitkovich2023rt2}。OpenVLA 将 DINOv2 与 SigLIP 的视觉特征接入语言模型，并使用机器人示范学习控制~\cite{kim2024openvla}。连续动作也可以直接在向量空间生成。例如 $\pi_0$ 使用流匹配，根据图像、指令与机器人状态生成连续动作段~\cite{black2024pi0}。
+
+对于同一条开门指令，VLA 可以给出接近把手的动作。世界模型则可以预测执行候选动作之后状态将怎样变化，供规划器比较。两者可在系统中分工。本文的实验从模拟器直接获取状态和目标，聚焦后一环节。实验录像用于检查执行过程，模型没有读取这些图像或自然语言指令。
 
 \section{世界模型在机械臂操作中的形式化框架与决策范式}
 \label{sec:related-formal}
@@ -120,9 +134,14 @@ Hansen 等人提出的 \textbf{TD-MPC}~\cite{hansen2022tdmpc}（ICML~2022）首�
 
 在训练阶段，\tdmpc{} 从回放池采样长度为 $H+1$（默认 \texttt{horizon=3}）的序列片段，自回归展开潜状态并最小化联合目标函数（目标编码 $\bar{z}_{t+1} = \sg(h(o_{t+1}, e))$ 通过截断梯度抑制平凡解）：
 \begin{equation}
-  \mathcal{L}_{\mathrm{WM}} = c_{\mathrm{cons}}\frac{1}{H}\sum_{t=0}^{H-1}\rho^t \|\hat{z}_{t+1} - \bar{z}_{t+1}\|_2^2 + c_{\mathrm{rew}}\frac{1}{H}\sum_{t=0}^{H-1}\rho^t \mathcal{L}_{\mathrm{soft\_ce}}(\hat{r}_t, r_t) + c_{\mathrm{val}}\frac{1}{HK}\sum_{t=0}^{H-1}\sum_{k=1}^{K}\rho^t \mathcal{L}_{\mathrm{soft\_ce}}(\hat{q}_{t,k}, y^{\mathrm{TD}}_t),
+\begin{aligned}
+\mathcal{L}_{\mathrm{WM}} ={}&
+ \frac{1}{H}\sum_{t=0}^{H-1}\rho^t \left[\frac{c_{\mathrm{cons}}}{D}\|\hat{z}_{t+1} - \bar{z}_{t+1}\|_2^2
+ + c_{\mathrm{rew}}\mathcal{L}_{\mathrm{soft\_ce}}(\hat{r}_t, r_t)\right]\\
+ &+ \frac{c_{\mathrm{val}}}{HK}\sum_{t=0}^{H-1}\sum_{k=1}^{K}\rho^t \mathcal{L}_{\mathrm{soft\_ce}}(\hat{q}_{t,k}, y^{\mathrm{TD}}_t),
+\end{aligned}
 \end{equation}
-其中 $\rho=0.5$ 为步长指数衰减因子，默认权重为 $c_{\mathrm{cons}}=20, c_{\mathrm{rew}}=0.1, c_{\mathrm{val}}=0.1$。在测试时规划阶段，\tdmpc{} 混合 $N_\pi = 24$ 条策略先验滚动轨迹与 $N - N_\pi = 488$ 条高斯采样轨迹（总计 $N=512$），在 $I=6$ 轮 MPPI 迭代中评估每条候选轨迹 $\tau$ 的 $H$ 步累计预测回报加终端 Q 自举价值：
+其中 $D$ 为潜状态维度，$\rho=0.5$ 为步长指数衰减因子，默认权重为 $c_{\mathrm{cons}}=20, c_{\mathrm{rew}}=0.1, c_{\mathrm{val}}=0.1$。在测试时规划阶段，\tdmpc{} 混合 $N_\pi = 24$ 条策略先验滚动轨迹与 $N - N_\pi = 488$ 条高斯采样轨迹（总计 $N=512$），在 $I=6$ 轮 MPPI 迭代中评估每条候选轨迹 $\tau$ 的 $H$ 步累计预测回报加终端 Q 自举价值：
 \begin{equation}
   \hat{V}(\tau) = \sum_{t=0}^{H-1}\gamma^t(1-\hat{d}_t)\hat{r}_t + \gamma^H(1-\hat{d}_H)\,\operatorname{avg}_{i\in\mathcal{I}_2} Q_i(\hat{z}_H, \pi(\hat{z}_H)),
 \end{equation}
@@ -191,7 +210,7 @@ Hansen 等人提出的 \textbf{TD-MPC}~\cite{hansen2022tdmpc}（ICML~2022）首�
 本课题在前期 \texttt{seed=1} 的首批 \mwv{} 50{,}000 步基线复现（详见第~\ref{ch:experiments} 章，纯仿真验证）中，也直接观察到了上述挑战在 \tdmpc{} 学习曲线上的典型表征：
 \begin{itemize}
   \item 在无接触自由到达任务 \texttt{mw-reach} 上，\tdmpc{} 于 20k--45k 步连续 6 次评估（累计 60 回合）取得 1.0 成功率，表现稳定（末步 50k 轻微波动至 0.8）；
-  \item 然而在铰接体接触任务 \texttt{mw-door-open} 上，策略虽在 15k 步即达到 1.0 成功率，却在 20k 步骤降至 0.2（奖励自 1417.77 跌至 600.20），并在 25k--50k 步持续在 0.5--0.7 间震荡；同时出现明显的\textbf{奖励与成功率脱节现象（Reward-vs-Success Gap）}---例如 45k 步取得全训练最高评估奖励 1530.63，成功率却仅为 0.5。上述现象虽仍需多随机种子进一步统计验证，但已清晰提示：接触丰富操作中\textbf{规划终端价值的乐观高估/高方差波动}以及\textbf{潜空间多步转移的拟合滞后/漂移}是亟待深入剖析的核心矛盾。
+  \item 然而在铰接体接触任务 \texttt{mw-door-open} 上，策略虽在 15k 步即达到 1.0 成功率，却在 20k 步骤降至 0.2（奖励自 1417.77 跌至 600.20），并在 25k--50k 步持续在 0.5--0.7 间震荡；同时出现明显的\textbf{奖励与成功率脱节现象（Reward-vs-Success Gap）}---例如 45k 步取得全训练最高评估奖励 1530.63，成功率却仅为 0.5。这些汇总值无法区分从未达标与达标后回落，也不足以判定是否存在价值高估或动力学漂移。为此，第~\ref{ch:experiments} 章在固定模型上补充逐步诊断。
 \end{itemize}
 
 \subsection{集成不确定性与悲观/保守规划研究}
@@ -203,13 +222,13 @@ Hansen 等人提出的 \textbf{TD-MPC}~\cite{hansen2022tdmpc}（ICML~2022）首�
   \hat{V}_{\mathrm{LCB}}(z, a) = \mu_Q(z, a) - \beta\,\sigma_Q(z, a), \qquad \beta \ge 0.
 \end{equation}
 
-反观 \texttt{src/tdmpc2/tdmpc2/} 源码实现：\texttt{WorldModel.\_Qs}（\texttt{common/world\_model.py:30}）通过 \texttt{torch.vmap} 在单次前向中\textbf{已完整计算了全部 $K=5$ 个 Q 网络的预测分布}；然而在 MPPI 规划价值评估函数 \texttt{\_estimate\_value}（\texttt{tdmpc2.py:136}）中，代码仅调用 \texttt{return\_type='avg'} \textbf{随机抽取其中 2 个 Q 网络取平均}（\texttt{world\_model.py:214--218}），既丢弃了另外 3 个网络的集成信息，也未对高分歧状态施以不确定性惩罚。这一源码级缺口直接催生了本文第~\ref{ch:method} 章中的\textbf{改进设计框架一：不确定性感知悲观 MPPI 规划（UA-MPPI）}（目前仍为设计稿，待编码与零重训快筛验证）。
+基线在一次前向传播中计算全部 $K=5$ 个 Q 网络的预测分布，但规划时只随机抽取其中两个网络，将解码后的均值计入轨迹得分。其余三个预测及各网络间的分歧未参与本轮排序。第~\ref{ch:method} 章据此引入不确定性感知悲观规划（UA-MPPI），第~\ref{ch:experiments} 章分别检验使用全部预测和附加分歧惩罚的影响。
 
 \subsection{多步自回归误差累积与单纯形几何感知动力学一致性}
 
 世界模型规划的另一核心难题是\textbf{长时程自回归误差累积（Compounding Error）}。正如 MBPO~\cite{janner2019mbpo} 所系统分析的，在多步开环展开 $\hat{z}_{t+1} = f_\theta(\hat{z}_t, a_t)$ 过程中，单步微小偏差会随预测步长 $H$ 逐步放大，迫使规划或想象策略不得不局限于较短视界，进而高度依赖终端 Q 评估的准确性。
 
-针对 \tdmpc{} 而言，逐行审阅 \texttt{common/layers.py:74--91} 与 \texttt{tdmpc2.py:275} 可揭示两层结构性不匹配：
+结合 \tdmpc{} 的归一化层和一致性损失实现，可以提出以下两个待验证的问题。
 \begin{enumerate}
   \item \textbf{欧氏 MSE 与 \texttt{SimNorm} 单纯形几何的不匹配}：经 \texttt{SimNorm}~\cite{lavoie2023simnorm} 处理后，潜向量实际上处于 $L=64$ 个 $V=8$ 维概率单纯形的乘积流形 $\prod_{l=1}^{L} \Delta^{V-1}$ 上。然而训练损失 \texttt{F.mse\_loss(z, \_next\_z)} 在欧氏空间中平等惩罚所有维度偏移，当关键语义分组的概率接近单纯形边界（0 或 1）时，欧氏误差对局部概率跃迁（如接触瞬间从 0.01 跃升至 0.25）不够敏感。参考信息几何与离散表征学习（如 DreamerV3~\cite{hafner2023dreamerv3} 中的 unimix 与 KL 正则），在分组概率单纯形上引入带数值平滑的 \textbf{KL 散度或有界对称 KL 散度（SKL）}，更契合单纯形流形的固有几何度量。
   \item \textbf{缺乏显式差分转移（Delta Transition）监督}：在机械臂连续时间步采样下，相邻两帧中大量静态场景状态保持不变，动力学模型若倾向“复制上一潜状态”（identity shortcut）仍可获得较低的绝对 MSE；而真正决定规划成败的，恰恰是接触触发或物体开始运动瞬间的\textbf{状态变化量} $\Delta z_t = z_{t+1} - z_t$ 的方向与幅值。显式监督预测增量与真实编码增量之间的一致性，有望缓解自回归预测中的滞后平滑现象。
@@ -246,4 +265,4 @@ Hansen 等人提出的 \textbf{TD-MPC}~\cite{hansen2022tdmpc}（ICML~2022）首�
 
 本章系统梳理了世界模型在机械臂操作中的形式化定义与三类决策利用范式，并沿着“去像素重建化、决策导向预测与预训练表征迁移”的演进主线，深入对比了重建式（RSSM）、无解码器隐空间判别式（TD-MPC 家族）、冻结预训练视觉表征式（DINO-WM / JEPA 系）以及动作条件视频生成式四大技术范式。综合算力约束（RTX~5060 8~GB、剩余磁盘约 53~GB）、3D 机械臂基准开箱适配度与本科毕设闭环可控性，本章论证了以 \textbf{\tdmpc{} + 现代 \mwv{}} 作为主攻基线的合理性。
 
-进一步地，结合接触丰富机械臂操作的物理特点、本课题首批 \texttt{mw-door-open} 基线实验观察到的骤降震荡与奖励---成功率脱节现象，以及对 \texttt{src/tdmpc2/tdmpc2/} 源码的逐行审阅，本章剖析了原版框架的两项结构性缺口---规划期丢弃 5-Q 集成不确定性与欧氏 MSE 失配 \texttt{SimNorm} 单纯形几何且缺乏差分转移监督---从而自然引出第~\ref{ch:method} 章的两个正交改进设计框架（UA-MPPI 与单纯形几何感知动力学一致性，当前均为设计稿，待实现与多 seed 消融验证）。最后，本章综述了主流仿真基准与评测指标体系，并重申全文结论严格限定于 \textbf{MuJoCo~/ \mwv{} 纯仿真验证边界}。
+对于开门操作，物体能否到达目标和回合结束时能否维持在目标区是两个不同的观测量。下一章给出预测和规划流程，讨论价值估计与动力学误差对动作选择的潜在影响。两类误差是否造成具体失败，需要结合轨迹及对照实验判断。

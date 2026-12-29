@@ -9,8 +9,8 @@
 \input{preamble}
 
 % ---------- 论文元信息（答辩定稿前请替换为实际信息） ----------
-\newcommand{\ThesisTitle}{面向 3D 机械臂操作的隐空间世界模型规划与动力学改进研究}
-\newcommand{\ThesisTitleEn}{Research on Latent World Model Planning and Dynamics Improvement for 3D Robotic Arm Manipulation}
+\newcommand{\ThesisTitle}{世界模型在机械臂操作中的应用}
+\newcommand{\ThesisTitleEn}{World Models for Robotic Manipulation}
 \newcommand{\ThesisSchool}{[填写学院名称]}
 \newcommand{\ThesisMajor}{[填写专业名称]}
 \newcommand{\ThesisAuthor}{[填写学生姓名]}
@@ -27,6 +27,7 @@
 \begin{document}
 
 % ==================== 封面（不编页码） ====================
+\hypersetup{pageanchor=false}
 \begin{titlepage}
   \centering
   \vspace*{1.6cm}
@@ -52,12 +53,13 @@
   \end{spacing}
 
   \vfill
-  {\kaishu\zihao{5} 说明：本文档为阶段性学术写作初稿；所有实验结论严格限定于纯仿真环境（MuJoCo~/ Meta-World~v3），不包含实体机械臂真机部署结论。未运行实验均已显式标注为 \pending{}。\par}
+  {\kaishu\zihao{5} 阶段性初稿。实验数据来自 MuJoCo 与 Meta-World~v3 仿真。实物应用方案待确认，尚无实机验证结果。\par}
   \vspace{0.8cm}
 \end{titlepage}
 
 % ==================== 前置部分（罗马页码） ====================
 \frontmatter
+\hypersetup{pageanchor=true}
 \pagenumbering{Roman}
 
 \input{chapters/00-abstract}

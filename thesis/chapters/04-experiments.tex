@@ -1,14 +1,14 @@
 \chapter{实验验证与分析}
 \label{ch:experiments}
 
-本章围绕方向~B（\texttt{TD-MPC2}~\cite{hansen2024tdmpc2} + 现代 \texttt{Meta-World v3}~\cite{yu2019metaworld,mclean2025metaworldplus}）展开工程验证与首批基线复现实验。需要严格声明的是：\textbf{本章所有实测结论均限定于 MuJoCo 纯仿真环境（无真机部署）}；当前已完成 \texttt{mw-reach} 与 \texttt{mw-door-open} 两个代表性任务的单种子（\texttt{seed=1}、$50{,}000$ 步）正式基线复现与两类工程验证，其余任务、多种子统计与改进模块消融实验仍处于待执行阶段，在表格中统一标注为 \pending{}，严禁任何未经实测的数值填充。
+本文在 MuJoCo 纯仿真环境下，使用 \tdmpc{}~\cite{hansen2024tdmpc2} 和 \mwv{}~\cite{yu2019metaworld,mclean2025metaworldplus} 研究机械臂的到达与开门行为。到达任务训练一次，开门任务独立训练三次，每次均为 $50{,}000$ 步。针对开门任务中累计回报与末步成功率的差异，本章进一步固定训练所得权重，对比规划规则并检查目标状态的保持情况。
 
 \section{实验环境与 Meta-World v3 仿真基准设置}
 \label{sec:exp-setup}
 
 \subsection{软硬件环境}
 
-本课题所有实验均在同一台本地 Ubuntu 研究主机上串行执行，具体软硬件实测参数如表~\ref{tab:env-spec} 所示。表~\ref{tab:env-spec} 中 \texttt{mujoco==3.3.0} 与 \texttt{gymnasium==1.4.0} 系为适配 \texttt{metaworld==3.1.2} 的现代 API 所锁定；对照上游 \texttt{src/tdmpc2} 的 \texttt{docker/environment.yaml}（指定 \texttt{mujoco==3.1.2} 与 \texttt{gymnasium==0.29.1}），本项目已通过 \texttt{uv pip check}（检查 89 个包，零依赖冲突）确认环境一致性，并采用 \texttt{src/patches/tdmpc2-metaworld-v3.patch} 实现最小侵入适配（3 个文件，\texttt{+37/-23} 行）。
+表~\ref{tab:env-spec} 给出本地仿真主机及环境配置。为兼容新版 Meta-World，本文将上游的 MuJoCo 3.1.2 和 Gymnasium 0.29.1 分别调整为 3.3.0 和 1.4.0。隔离环境中 89 个包通过依赖检查。第三章介绍了接口补丁。
 
 \begin{table}[htbp]
   \centering
@@ -34,7 +34,7 @@
 
 \subsection{分层任务设计与核心超参数}
 
-参考 \texttt{configs/tasks.yaml} 的分层原则，本文在 \texttt{Meta-World v3}（Sawyer 单臂桌面环境，状态观测维度 $39$、连续动作维度 $4$、动作重复次数 \texttt{action repeat=2}、每回合上限 $100$ 个封装步即等效 $200$ 个 MuJoCo 步）上规划了由易到难的 5 个代表性 3D 机械臂操作任务，如表~\ref{tab:task-tiers} 所示。上述 5 个任务均已核验存在于 \texttt{metaworld==3.1.2} 的 \texttt{ALL\_V3\_ENVIRONMENTS\_GOAL\_OBSERVABLE} 字典中。
+参考 \texttt{configs/tasks.yaml} 的分层原则，本文在 \texttt{Meta-World v3}（Sawyer 单臂桌面环境，状态观测维度 $39$、连续动作维度 $4$、动作重复次数 \texttt{action repeat=2}、每回合上限 $100$ 个封装步，对应 $200$ 次环境动作调用，另有重置后的零动作）上列出两个已训练的任务和三个备选任务，如表~\ref{tab:task-tiers} 所示。上述 5 个任务均已核验存在于 \texttt{metaworld==3.1.2} 的 \texttt{ALL\_V3\_ENVIRONMENTS\_GOAL\_OBSERVABLE} 字典中。
 
 \begin{table}[htbp]
   \centering
@@ -46,15 +46,15 @@
     \textbf{任务标识} & \textbf{难度层级} & \textbf{物理交互类型} & \textbf{建议步数} & \textbf{当前状态} \\
     \midrule
     \texttt{mw-reach} & 基础层 & 无接触末端到达 & $50{,}000$ & 首批 \texttt{seed=1} 完成 \\
-    \texttt{mw-door-open} & 铰接体层 & 拉门把手并旋转门体 & $50{,}000$ & 首批 \texttt{seed=1} 完成 \\
-    \texttt{mw-drawer-open} & 铰接体层 & 滑动导轨抽屉拉出 & $100{,}000$ & \pending{} \\
-    \texttt{mw-push} & 接触层 & 非抓取刚体推动 & $100{,}000$ & \pending{} \\
-    \texttt{mw-pick-place} & 接触长程层 & 抓取、抬升与精准放置 & $100{,}000$ & \pending{} \\
+    \texttt{mw-door-open} & 铰接体层 & 拉门把手并旋转门体 & $50{,}000$ & 三个种子完成 \\
+    \texttt{mw-drawer-open} & 铰接体层 & 滑动导轨抽屉拉出 & $100{,}000$ & 备选，未训练 \\
+    \texttt{mw-push} & 接触层 & 非抓取刚体推动 & $100{,}000$ & 备选，未训练 \\
+    \texttt{mw-pick-place} & 接触长程层 & 抓取、抬升与精准放置 & $100{,}000$ & 备选，未训练 \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-首批正式基线沿用 \texttt{src/tdmpc2/tdmpc2/config.yaml} 默认超参数：模型可学习参数量 $4{,}955{,}238$，潜空间维度 $512$（\texttt{simnorm\_dim=8}，即 $64\times 8$ 单纯形分组），Q 网络集成规模 \texttt{num\_q=5}，离散分布区间 \texttt{num\_bins=101}、$v_{\min}=-10$、$v_{\max}=+10$，折扣因子 $\gamma=0.95$（由回合长度 $100$ 派生），预热随机交互 \texttt{seed\_steps=1000}，批量大小 $256$，学习率 $3\times 10^{-4}$（编码器缩放 $0.3$），损失权重 \texttt{consistency\_coef=20}、\texttt{reward\_coef=0.1}、\texttt{value\_coef=0.1}、$\rho=0.5$，规划参数 \texttt{horizon=3}、\texttt{iterations=6}、\texttt{num\_samples=512}、\texttt{num\_elites=64}、\texttt{num\_pi\_trajs=24}、温度系数 $0.5$。所有运行均关闭 W\&B（\texttt{enable\_wandb=false}）并开启本地评估视频与模型导出（\texttt{save\_video=true}、\texttt{save\_agent=true}）。
+首批正式基线沿用 \texttt{src/tdmpc2/tdmpc2/config.yaml} 默认超参数：模型可学习参数量 $4{,}955{,}238$，潜空间维度 $512$（\texttt{simnorm\_dim=8}，即 $64\times 8$ 单纯形分组），Q 网络集成规模 \texttt{num\_q=5}，离散分布区间 \texttt{num\_bins=101}、$v_{\min}=-10$、$v_{\max}=+10$，折扣因子 $\gamma=0.95$（由回合长度 $100$ 派生），预热随机交互 \texttt{seed\_steps=1000}，批量大小 $256$，学习率 $3\times 10^{-4}$（编码器缩放 $0.3$），损失权重 \texttt{consistency\_coef=20}、\texttt{reward\_coef=0.1}、\texttt{value\_coef=0.1}、$\rho=0.5$，规划参数 \texttt{horizon=3}、\texttt{iterations=6}、\texttt{num\_samples=512}、\texttt{num\_elites=64}、\texttt{num\_pi\_trajs=24}、温度系数 $0.5$。各次基线训练均关闭在线日志服务，并在本地保存评估录像与最终权重。
 
 \section{工程连通性验证与 \texttt{torch.compile} 实测分析}
 \label{sec:exp-smoke}
@@ -78,9 +78,9 @@
 
 \begin{itemize}
   \item \textbf{产物完整性}：\texttt{smoke\_mw\_reach} 顺利生成 \texttt{eval.csv}（93\,B）、\texttt{models/final.pt}（42\,M）及 \texttt{eval\_video/\{0,1000\}.mp4}（133\,K / 146\,K，均为 101 帧 $384\times 384\times 3$ \texttt{uint8} 图像，像素范围 $[0,255]$）。
-  \item \textbf{\texttt{torch.compile} 选型依据}：尽管 \texttt{compile=true} 在 RTX 5060（\texttt{sm\_120}）上可无崩溃运行，但其日志出现 \texttt{Not enough SMs to use max\_autotune\_gemm mode}、\texttt{skipping cudagraphs due to cpu device (output)} 及多次 \texttt{torch.\_dynamo} 重编译（涉及 \texttt{t0}、\texttt{eval\_mode}、\texttt{tensordict} \texttt{grad\_mode} 与优化器封装），致使 $1{,}200$ 步总耗时较 \texttt{compile=false}（$1{,}500$ 步）慢约 $5$ 倍。
+  \item \textbf{\texttt{torch.compile} 选型依据}：尽管 \texttt{compile=true} 在 RTX 5060（\texttt{sm\_120}）上可无崩溃运行，但其日志出现 计算单元不足、因 CPU 输出跳过 CUDA Graph 等提示，以及多次 \texttt{torch.\_dynamo} 重编译（涉及 \texttt{t0}、\texttt{eval\_mode}、\texttt{tensordict} \texttt{grad\_mode} 与优化器封装），致使 $1{,}200$ 步总耗时较 \texttt{compile=false}（$1{,}500$ 步）慢约 $5$ 倍。
   \item \textbf{稳态 microbenchmark}（未显式启用 TF32，100 次 \texttt{update} + 100 次 \texttt{act}）：\texttt{compile=false} 下 \texttt{update=1.66\,s}（16.6\,ms/upd）、\texttt{act=1.90\,s}（19.0\,ms/act），合计 3.56\,s/100 步（PyTorch \texttt{peak\_alloc=187.6\,MB}）；预热后的 \texttt{compile=true} 合计 3.00\,s/100 步（\texttt{update=1.37\,s}、\texttt{act=1.63\,s}，\texttt{peak\_alloc=178.0\,MB}）。由于 \texttt{train.py} 已默认启用 TF32（\texttt{set\_float32\_matmul\_precision('high')}），\texttt{compile=false} 在正式训练中稳态速度已达约 $3.0$\,s/100 步且无约 $160$\,s 编译预热开销，故所有正式基线统一采用 \texttt{compile=false}。
-  \item \textbf{独立复测验证}：在保持同一 \texttt{.venv}（零包改动）的前提下，以 \texttt{eval\_freq=1500} 额外复跑两轮独立 smoke test（后缀 \texttt{1840} 与 \texttt{1841}，详见 \texttt{experiments/env-info.md} 第 5.4 节）。两轮均以退出码 $0$ 完成（墙钟耗时分别为 37.756\,s 与 67.610\,s，耗时差异原因尚未核实；按 250\,ms 采样，训练进程显存峰值均为 575\,MiB，无并发干扰的第二轮整卡峰值为 607\,MiB，首轮因与 CUDA 矩阵自检短暂重叠整卡峰值为 764\,MiB）。两轮 \texttt{eval.csv} 完全一致（\texttt{step=0}：121.02 / 0.0；\texttt{step=1500}：1055.88 / 0.0），导出的 \texttt{models/final.pt} 均为 43{,}090{,}991 字节且 72 个张量全部通过有限性检查，视频经 \texttt{ffprobe} 核验均为 $384\times 384$、101 帧。需要说明的是，该 1500 步复测每评估点仅 1 回合且成功率均为 0.0，仅证实训练、评估、保存与录像链路稳定，不用于推断策略成功率。
+  \item \textbf{独立复测验证}：在保持同一 \texttt{.venv}（零包改动）的前提下，以 \texttt{eval\_freq=1500} 额外复跑两轮独立 smoke test（后缀 \texttt{1840} 与 \texttt{1841}，详见环境记录第 5.4 节）。两轮均以退出码 $0$ 完成（墙钟耗时分别为 37.756\,s 与 67.610\,s，耗时差异原因尚未核实；按 250\,ms 采样，训练进程显存峰值均为 575\,MiB，无并发干扰的第二轮整卡峰值为 607\,MiB，首轮因与 CUDA 矩阵自检短暂重叠整卡峰值为 764\,MiB）。两轮 \texttt{eval.csv} 完全一致（\texttt{step=0}：121.02 / 0.0；\texttt{step=1500}：1055.88 / 0.0），导出的 \texttt{models/final.pt} 均为 43{,}090{,}991 字节且 72 个张量全部通过有限性检查，视频经 \texttt{ffprobe} 核验均为 $384\times 384$、101 帧。需要说明的是，该 1500 步复测每评估点仅 1 回合且成功率均为 0.0，仅证实训练、评估、保存与录像链路稳定，不用于推断策略成功率。
 \end{itemize}
 
 \section{首批 TD-MPC2 基线复现结果}
@@ -141,56 +141,103 @@
 
 由表~\ref{tab:baseline-milestones} 与图~\ref{fig:baseline-curves} 可见：\texttt{TD-MPC2} 在无接触到达任务 \texttt{mw-reach} 上样本效率极高，仅 $10{,}000$ 步即达 $0.9$ 成功率，并在 $20{,}000$--$45{,}000$ 步连续 6 次评估（累计 60 回合）保持 $1.0$ 成功率；在包含铰接体接触约束的 \texttt{mw-door-open} 上，基线同样在 $15{,}000$ 步即首次实现 $1.0$ 成功率，验证了本课题本地复现链路的正确性。
 
-\section{失败模式与诊断分析}
-\label{sec:exp-failure}
+\section{开门任务的三次独立训练}
+\label{sec:door-multiseed}
 
-如实保留并剖析非理想现象是形成有效改进动机的关键。结合原始 \texttt{eval.csv} 与训练日志，本批实验观察到以下 4 类值得关注的现象：
-
-\begin{enumerate}
-  \item \textbf{\texttt{mw-reach} 末步轻微回落}：在 $20{,}000$--$45{,}000$ 步连续 6 次取得 $1.0$ 成功率（回报 $1858.56$--$1869.76$）后，$50{,}000$ 步评估回落至 $1806.43 / 0.8$（10 回合中 8 次成功）。因单次评估仅覆盖 10 个随机化目标位姿，该现象反映出单种子、小样本评估的末步方差或轻微策略回退，说明仅保存 \texttt{final.pt} 并不稳健。
-  \item \textbf{\texttt{mw-door-open} 中段骤降与振荡}：基线在 $15{,}000$ 步迅速达至 $1417.77 / 1.0$，但在 $20{,}000$ 步骤降至 $600.20 / 0.2$，此后在 $25{,}000$--$50{,}000$ 步区间内成功率持续在 $0.5$--$0.7$ 震荡。该不稳定现象与铰接体接触操作中局部动力学误差放大、规划阶段 Q 值过估计密切相关，为第~\ref{ch:method} 章设计的 UA-MPPI 与单纯形动力学一致性方案提供了直接实证依据。
-  \item \textbf{奖励与成功率脱节（Reward-vs-Success Gap）}：在 \texttt{mw-door-open} 上，第 $45{,}000$ 步取得了全程\textbf{最高}评估回报 $1530.63$，但其成功率仅为 $0.5$，显著低于 $15{,}000$ 步（回报 $1417.77$、成功率 $1.0$）以及 $50{,}000$ 步（回报 $1241.32$、成功率 $0.7$）。训练日志同样复现了该现象（如 \texttt{E:473/474/493} 的训练回报高达 $1539$--$1597$，而 \texttt{S: 0.0}）。这说明密集塑形奖励容易鼓励机械臂停留在接近或握持门把手的中间高分状态，却未能稳定跨越开门角度判定阈值，进一步印证了以物理原生成功率 \texttt{episode\_success} 作为主指标的必要性~\cite{jiang2026robowmbench,mclean2025metaworldplus}。
-  \item \textbf{早期系统调度耗时波动}：\texttt{mw-reach} 在 $1{,}000$--$5{,}000$ 步区间耗时 4\,m\,36\,s（含 \texttt{E:18} 处出现约 28\,s 的单回合耗时尖峰），随后稳态每 $5{,}000$ 步稳定在 2\,m\,45\,s--2\,m\,48\,s；\texttt{mw-door-open} 全程稳态每 $5{,}000$ 步约 2\,m\,31\,s--2\,m\,52\,s。推测上述尖峰源于本机早期后台系统调度抖动，后续正式多种子对比应统一记录墙钟耗时与每步吞吐率以排除偶然干扰。
-\end{enumerate}
-
-\section{后续多种子主对比、消融与扰动实验设计}
-\label{sec:exp-plan}
-
-受当前阶段范围限制，以下扩展实验\textbf{尚未运行}，统一保留 \pending{} 占位，待用户拍板改进细节后按串行 GPU 预算分批执行。
-
-\subsection{多种子基线补齐与任务扩展}
-
-计划对表~\ref{tab:task-tiers} 中全部 5 个任务补齐至少 3 个独立随机种子（\texttt{seed=1,2,3}），统一报告最终/最佳评估点的均值 $\pm$ 标准差，并按 $100{,}000$ 步预算评估高难度接触任务 \texttt{mw-drawer-open}、\texttt{mw-push} 与 \texttt{mw-pick-place}。
-
-\subsection{正交消融实验矩阵（\texttt{E0--E3}）}
-
-针对第~\ref{ch:method} 章设计的两项正交改进框架，计划在核心代表任务（优先 \texttt{mw-door-open}、\texttt{mw-push}、\texttt{mw-pick-place}）上执行如表~\ref{tab:ablation-plan} 所示的 $2\times 2$ 正交消融实验（每组 \texttt{seed=1,2,3}），并另设 \texttt{mpc=false} 前馈策略对照以量化在线规划增益。
+为判断首轮训练的波动是否重复出现，本文在相同配置下补充训练种子 2 和 3。每隔 5{,}000 个控制步评估 10 回合，记录每回合第 100 步的成功标志。表~\ref{tab:door-seeds} 使用相同训练预算下的末次在线评估，另列首次取得满分的时间。
 
 \begin{table}[htbp]
   \centering
-  \caption{正交改进消融实验矩阵（设计计划，全部待实测）}
-  \label{tab:ablation-plan}
-  \footnotesize
-  \setlength{\tabcolsep}{4pt}
-  \begin{tabularx}{\linewidth}{@{}l c c X c c c@{}}
+  \caption{开门任务各训练种子的在线评估结果}
+  \label{tab:door-seeds}
+  \small
+  \begin{tabular}{@{}crrr@{}}
     \toprule
-    \textbf{编号} & \textbf{UA-MPPI} & \textbf{单纯形正则} & \textbf{对应作用} & \textbf{\texttt{door-open}} & \textbf{\texttt{push}} & \textbf{\texttt{pick-place}} \\
+    训练种子 & 首次 10/10 的步数 & 50{,}000 步末步成功数 & 50{,}000 步平均回报 \\
     \midrule
-    \texttt{E0} & 关 & 关 & 原始 \texttt{TD-MPC2} 基线 & \pending{} & \pending{} & \pending{} \\
-    \texttt{E1} & 开 & 关 & 规划侧悲观聚合（含零重训快筛） & \pending{} & \pending{} & \pending{} \\
-    \texttt{E2} & 关 & 开 & 动力学侧 KL/SKL + $\Delta z_t$ 一致性 & \pending{} & \pending{} & \pending{} \\
-    \texttt{E3} & 开 & 开 & 规划与动力学协同增益 & \pending{} & \pending{} & \pending{} \\
+    1 & 15{,}000 & 7/10  & 1241.32 \\
+    2 & 25{,}000 & 6/10  & 1549.35 \\
+    3 & 10{,}000 & 10/10 & 1560.40 \\
     \bottomrule
-  \end{tabularx}
+  \end{tabular}
 \end{table}
 
-此外，针对 \texttt{E2}/\texttt{E3} 将补充开环潜空间 rollout 漂移误差（步长 $h=1,2,3,5$ 下的 MSE、分组 KL 与奖励预测误差）以检验机理有效性，并同步记录单步规划延迟（ms/act）与显存开销。
+先对各模型的 10 个回合取均值，再对三个训练种子等权统计，末步成功率均值为 76.67\%，样本标准差为 20.82 个百分点。平均回报为 $1450.36\pm181.11$。独立训练次数为三次，各次在线评估未固定相同场景，因此种子间差异也包含评测场景的抽样波动。
 
-\subsection{受控扰动与鲁棒性测试计划}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{../assets/figures/door_baseline_seeds.png}
+  \caption{三个开门模型的训练期在线评估。每个评测点对每个模型采样 10 个回合。}
+  \label{fig:door-seeds}
+\end{figure}
 
-借鉴 \texttt{LIBERO-Plus}~\cite{fei2025liberopus} 的受控压力测试思想，本文已在 \texttt{src/wm\_robot/hooks/env\_perturb.py} 中预留了 \texttt{PerturbationWrapper} 封装接口（当前默认 \texttt{mode="none"} 透传）。后续计划在训练完成后针对固定 checkpoint 评测以下受控分布偏移：状态观测高斯噪声（$\sigma \in \{0.0, 0.01, 0.03, 0.05\}$）、动作扰动噪声及初始位姿偏移，统计各配置相对无扰动基线的成功率保持率（\pending{}）。
+图~\ref{fig:door-seeds} 显示，从 15{,}000 到 20{,}000 步，种子 1 的成功次数从 10 次降至 2 次，同期种子 2 从 6 次增至 7 次，种子 3 从 7 次降至 6 次。首轮的大幅回落没有在另外两次训练的同一阶段出现。从 40{,}000 到 45{,}000 步，平均回报仅由 1516.99 变为 1513.99，末步成功率均值却从 76.67\% 降至 46.67\%。因此还需检查回合内具体在何时达标、何时失去目标。
+
+\section{失败模式与诊断分析}
+\label{sec:exp-failure}
+
+以下分析仅针对训练种子 1。结合原始 \texttt{eval.csv} 与训练日志，本批实验观察到以下 4 类值得关注的现象：
+
+\begin{enumerate}
+  \item \textbf{\texttt{mw-reach} 末步轻微回落}：在 $20{,}000$--$45{,}000$ 步连续 6 次取得 $1.0$ 成功率（回报 $1858.56$--$1869.76$）后，$50{,}000$ 步评估回落至 $1806.43 / 0.8$（10 回合中 8 次成功）。因单次评估仅覆盖 10 个随机化目标位姿，尚无法区分抽样波动与策略变化。后续应保存中间权重，在相同场景下复测。
+  \item \textbf{\texttt{mw-door-open} 中段骤降与振荡}：基线在 $15{,}000$ 步迅速达至 $1417.77 / 1.0$，但在 $20{,}000$ 步骤降至 $600.20 / 0.2$，此后在 $25{,}000$--$50{,}000$ 步区间内成功率持续在 $0.5$--$0.7$ 震荡。仅凭这些汇总值，无法判断下降来自场景抽样差异、动力学误差还是价值估计偏差。
+  \item \textbf{奖励与成功率脱节（Reward-vs-Success Gap）}：在 \texttt{mw-door-open} 上，第 $45{,}000$ 步取得了全程\textbf{最高}评估回报 $1530.63$，但其成功率仅为 $0.5$，低于 $15{,}000$ 步（回报 $1417.77$、成功率 $1.0$）以及 $50{,}000$ 步（回报 $1241.32$、成功率 $0.7$）。训练日志同样复现了该现象（如 \texttt{E:473/474/493} 的训练回报高达 $1539$--$1597$，而 \texttt{S: 0.0}）。累计回报取决于整段轨迹，而本实现只在最后一步判定回合成功。两者之间的差异需要通过逐步记录分析~\cite{jiang2026robowmbench,mclean2025metaworldplus}。
+  \item \textbf{早期系统调度耗时波动}：\texttt{mw-reach} 在 $1{,}000$--$5{,}000$ 步区间耗时 4\,m\,36\,s（含 \texttt{E:18} 处出现约 28\,s 的单回合耗时尖峰），随后稳态每 $5{,}000$ 步稳定在 2\,m\,45\,s--2\,m\,48\,s；\texttt{mw-door-open} 全程稳态每 $5{,}000$ 步约 2\,m\,31\,s--2\,m\,52\,s。目前没有可定位该尖峰原因的系统跟踪记录。
+\end{enumerate}
+
+\section{固定模型下的开门规划与保持行为}
+\label{sec:door-screen}
+
+\subsection{判定标准与配对方式}
+
+本文使用训练种子为 1 的开门任务最终保存权重。训练程序在最后一次在线评估后仍执行一次更新，故下述复测与表~\ref{tab:baseline-milestones} 中的 50k 评估分别报告。复测保持模型参数不变，使用评估模式关闭最终动作的附加探索噪声，并保留 MPPI 内部随机采样。
+
+在本机安装的 Meta-World 3.1.2 中，开门任务以把手和目标的横向坐标差判定成功。令 $e_t=|x_t^{\rm handle}-x^{\rm goal}|$，则每个控制步第二次动作执行后的成功标志为 $s_t=\mathbf{1}[e_t\leq 0.08\,\mathrm{m}]$。门的转角参与塑形奖励。训练日志使用 $s_{100}$，本节另记录 $\max_{1\leq t\leq100}s_t$，从而将末步失败细分为曾经达标后回落和全部采样点均未达标两类。
+
+第一批采用评测种子 101--130，每种方法各运行 30 回合，逐对核对初始观测并轮换执行顺序。A0 沿用随机双 Q 均值，A1 使用五个网络的均值，A2--A4 依次增加分歧惩罚。前馈对照只执行策略先验的均值动作。表~\ref{tab:door-screen} 中的胜、负分别表示相对同一场景下的 A0，末步由失败转为成功和由成功转为失败的次数。耗时先在每个回合内对 100 次动作调用取中位数，再对 30 个回合取中位数。
+
+\begin{table}[htbp]
+  \centering
+  \caption{固定开门模型的配对评测。前三个计数列互斥，每行合计 30 回合。}
+  \label{tab:door-screen}
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}lrrrcrr@{}}
+    \toprule
+    方法 & 末步达标 & 回落 & 未达标 & 胜 / 负 & 平均回报 & 耗时 (ms) \\
+    \midrule
+    A0 随机双 Q & 16 & 14 & 0 & --- & 1327.82 & 11.10 \\
+    A1 $\beta=0$ & 16 & 13 & 1 & 5 / 5 & 1328.81 & 11.04 \\
+    A2 $\beta=0.25$ & 13 & 15 & 2 & 4 / 7 & 1322.38 & 11.30 \\
+    A3 $\beta=0.5$ & 14 & 16 & 0 & 5 / 7 & 1329.23 & 11.12 \\
+    A4 $\beta=1$ & 14 & 15 & 1 & 3 / 5 & 1349.76 & 11.22 \\
+    前馈策略 & 14 & 6 & 10 & 5 / 7 & 1060.76 & 0.43 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{达到目标与保持目标的差异}
+
+在同一模型上，在线规划与直接执行策略均值分别有 30 和 20 个回合曾经达标，末步成功数分别为 16 和 14。按场景配对，只有规划成功的有 7 个，只有策略成功的有 5 个。两组共享训练得到的模型和策略，因此该对照衡量的是决策时增加在线搜索的作用，不能分离世界模型在训练阶段的贡献。末步净差只有 2 个回合，尚不足以断言规划能稳定提高末步成功率。
+
+原规划器在 30 个回合中均曾达标，末步却只有 16 个回合达标。14 个回落回合的平均回报为 1355.46，高于末步达标回合的 1303.63。以图~\ref{fig:door-retention} 左图为例，种子 102 在第 51--95 步连续达标，最后 5 步超出阈值，回报为 1347.92。种子 101 在第 58 步达标后一直保持到结束，回报为 1304.71。这说明较早进入目标区可以积累较多奖励，即使最后离开目标区，累计回报也可能较高。该观察来自最终权重，不能用于还原训练中段的具体失败原因。
+
+A1 与 A0 的末步达标次数相同，但有 10 个场景的结果相反。相对 A1，三档惩罚分别少成功 3、2、2 次。A4 的平均回报最高，末步达标数却未增加。前馈策略有 10 个回合从未达标，说明仅比较末步结果会遗漏规划过程中接近目标的差异。在该模型及这批场景中，没有观察到增加分歧惩罚的净收益。部分回合的动作耗时中位数超过 100\,ms，表中数值只描述典型耗时。
+
+\subsection{达标后暂停移动的独立对照}
+
+观察到前一批中的回落后，本文在另外 30 个场景（评测种子 201--230）中检验一个具体假设，即减少达标后的末端移动能否帮助保持目标状态。若观测中的横向误差连续三步不超过 80\,mm，则下一步将三维位移命令置零，维持上一夹爪命令。一旦越界，下一步恢复原规划动作。该规则使用任务已知的判定阈值，仍逐步运行规划器，保持原奖励与回合长度。它只用于诊断开门行为。
+
+两组各有 28 个回合曾达标。原版在末步成功 18 次，另有 10 次回落。加入保持规则后，末步成功 12 次，回落增至 16 次。逐对比较发现，6 个场景由成功转为失败，没有场景由失败转为成功。图~\ref{fig:door-retention} 右图显示，接近回合结束时，两组处于目标区内的回合数均有下降。以种子 206 为例，原版与保持规则都在第 54 步首次达标，末步误差分别为 74.27 和 123.86\,mm。将末端位移命令置零并不能保证门把手保持在目标区内。当前数据无法区分接触力、惯性及后续纠偏动作的具体作用。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{../assets/figures/door_retention.png}
+  \caption{开门任务的逐步诊断。左图为第一批两个基线回合第 50--100 步的把手横向误差，浅色区域表示达标。右图为第二批每个控制步处于目标区的回合数，每组共 30 回合。}
+  \label{fig:door-retention}
+\end{figure}
 
 \section{本章小结}
 \label{sec:exp-summary}
 
-本章报告了 \texttt{TD-MPC2} + \texttt{Meta-World v3} 在本机 RTX 5060 8\,GB 环境下的工程验证与首批正式基线复现结果（纯仿真）。实测表明：\texttt{compile=false} 在 TF32 启用后兼顾吞吐（约 $3.0$\,s/100 步）与稳定性，且显存峰值仅 $609$--$619$\,MiB；首批 \texttt{seed=1} 50k 步基线在 \texttt{mw-reach}（连续 6 次 $1.0$，末步 $0.8$）与 \texttt{mw-door-open}（15k 步达 $1.0$，20k 步骤降至 $0.2$，末步 $0.7$）上均取得了清晰学习曲线。对 \texttt{mw-door-open} 中段震荡及奖励—成功率脱节现象的定量定位，直接支撑了后续 \texttt{E0--E3} 正交改进消融与多种子鲁棒性评测的设计。
+三次训练均曾在某次评估中取得满分，末次在线评估的表现却有明显差异。固定第一个模型后，在线规划相较直接执行策略均值的差异主要体现在曾经达标的回合数上。对价值网络分歧施加惩罚和达标后暂停位移均未改善各自评测批次的末步成功数。后续应对另两个模型进行同条件配对评测，分别记录从未达标、达标后回落和末步成功的回合。
