@@ -10,7 +10,7 @@
 
 本文对到达任务训练一次，对开门任务独立训练三次，每次训练 50{,}000 个控制步。最后一次在线评估中，到达任务在 10 个回合中成功 8 次。开门任务的三个模型分别成功 7、6 和 10 次，每次评估均含 10 个回合。三个训练种子的平均末步成功率为 76.67\%，样本标准差为 20.82 个百分点。
 
-为区分打开门与保持目标状态，本文固定开门任务第一个训练种子的最终权重，在 30 个配对场景中比较在线规划与直接执行策略均值。在线规划在全部场景中曾达标，直接执行策略均值在 20 个场景中曾达标。两者在末步仍达标的场景分别为 16 个和 14 个。在线规划的 14 个回落回合平均回报高于末步达标回合，说明累计回报可能掩盖操作结束时的失败。对价值网络分歧施加惩罚也未改善这批场景的末步表现。配对结果仅来自一个仿真模型，其他训练种子的复评和实体机械臂验证尚待完成。
+为区分打开门与保持目标状态，本文分别固定开门任务三个训练种子的最终权重，在完全相同的 30 个配对场景（评测种子 101--130）中比较在线规划与直接执行策略均值。在线规划在三个模型上均实现全部 30 个场景曾达标，末步成功分别为 16、25 与 27 个（跨训练种子均值 75.56\%，样本标准差 19.53 个百分点）。前馈策略的末步成功分别为 14、25 与 3 个（均值 46.67\%，样本标准差 36.67 个百分点）；其中第三个模型的前馈策略在 27 个曾达标场景中有 24 个在末步回落，而在线规划保持了 27 个达标。种子 1 中观察到的回落回合回报高于成功回合现象未在种子 2、3 复现。跨三个训练种子，五头均值不低于原双 Q 基线，但对价值网络分歧施加惩罚仍未显现一致正向增益。上述配对场景曾在种子 1 上用于探索筛选；全新未筛选场景确认性评测与实体机械臂验证尚待完成。
 
 \vspace{1em}
 \noindent\textbf{关键词：}世界模型、机械臂操作、\tdmpc{}、模型预测控制、Meta-World~v3
@@ -24,7 +24,7 @@ A robot arm can open a door and still fail the task by the end of an episode. We
 
 We trained one reaching model and three independent door-opening models for 50,000 control steps each. In the last online evaluation, the reaching model succeeded in eight of ten episodes. The three door-opening models succeeded in seven, six, and ten of ten episodes, respectively. Their mean final-step success rate was 76.67\%, with a sample standard deviation of 20.82 percentage points.
 
-We froze the final checkpoint from the first door-opening run and compared online planning with direct execution of the policy mean in 30 paired scenarios. The planner reached the target region in all 30 scenarios and the policy in 20. At the final step, the corresponding counts were 16 and 14. With planning, the 14 episodes that left the target region had a higher mean return than those that ended in success. Cumulative return can therefore obscure failures at the end of an episode. Penalizing critic disagreement did not improve final success in this sample. These paired results concern one simulated model. Replication across training seeds and evaluation on a physical arm remain open.
+To separate opening the door from maintaining the goal state, we froze the final checkpoint of all three door-opening models and compared online planning with direct execution of the policy mean across the same 30 paired scenarios (evaluation seeds 101--130). Online planning reached the target region in all 30 scenarios for every model and succeeded at the final step in 16, 25, and 27 episodes (mean 75.56\%, sample std 19.53 percentage points). The policy mean succeeded at the final step in 14, 25, and 3 episodes (mean 46.67\%, sample std 36.67 percentage points); in the third run, 24 of 27 previously successful policy rollouts fell back before termination, whereas planning retained 27 successes. The return inversion observed in seed 1 did not recur in seeds 2 or 3. Five-head averaging matched or exceeded two-head sampling across all three models, while penalizing critic disagreement still showed no consistent positive gain. Because these 30 scenarios were previously used for exploratory screening on seed 1, confirmatory evaluation on unseen scenarios and validation on a physical arm remain open.
 
 \vspace{1em}
 \noindent\textbf{Keywords:} World Models, Robotic Manipulation, \tdmpc{}, Model Predictive Control, Meta-World~v3

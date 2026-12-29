@@ -8,12 +8,12 @@
 
 ## 0. 当前状态与下一步（一屏总览）
 
-- **Git 与远端**：`origin/main` 已同步至 `bb6caf5`（本轮提交后更新），工作区干净；大体积权重、`logs/`、`outputs/`、`*.mp4` 与第三方克隆 `src/tdmpc2/` 均由 `.gitignore` 忽略。
+- **Git 与远端**：`origin/main` 已同步至 `8ebb030`（本轮提交后更新），工作区干净；大体积权重、`logs/`、`outputs/`、`*.mp4` 与第三方克隆 `src/tdmpc2/` 均由 `.gitignore` 忽略。
 - **主攻方案**：**方向 B：`TD-MPC2` + 现代 `Meta-World v3`**（上游 `nicklashansen/tdmpc2` commit `332f19e4` + 3 文件补丁 `src/patches/tdmpc2-metaworld-v3.patch`），纯仿真已验证，**默认 `compile=false`**。
 - **实测环境快照**：`RTX 5060 Laptop GPU`（`8151 MiB`，`sm_120`，Driver `595.112.07`）、`30 GiB` RAM、根分区 `/` 可用 **`52G`（`82%`）**（`logs/` `296M`，`.venv/` `7.0G`）。详情见 [experiments/env-info.md](experiments/env-info.md)。
 - **核心产物最新口径**：
   - 参考文献库：[papers/references.bib](papers/references.bib) **65 条唯一文献**（中英对照 GB/T 7714 手册：[papers/bibliography.md](papers/bibliography.md)）；
-  - 论文初稿：[thesis/draft-thesis.pdf](thesis/draft-thesis.pdf) **46 页 A4**（引用 64 条，`main.blg` 零错零警告，Latin Modern + Noto Serif/Sans CJK SC）；
+  - 论文初稿：[thesis/draft-thesis.pdf](thesis/draft-thesis.pdf) **47 页 A4**（引用 64 条，`main.blg` 零错零警告，Latin Modern + Noto Serif/Sans CJK SC；已同步三种子开门配对结果与最新资源口径）；
   - 到达基线（`mw-reach`，50k 步，`seed=1`）：`20k–45k` 连续 6 次 `1.0`，`50k` `1806.43 / 0.8`（[baseline-tdmpc2.md](experiments/baseline-tdmpc2.md)）；
   - 开门基线（`mw-door-open`，50k 步，**3 个训练种子**）：`50k` 末步成功率 **`76.67%`（样本标准差 `20.82` 个百分点）**，回报 **`1450.36 ± 181.11`**（[door-baseline/README.md](experiments/door-baseline/README.md)）；
   - 固定权重复评（**3 个训练种子已全部补齐**，`101–130` 共 540 回合 + 种子 1 保持诊断 60 回合，详见 [planner-screen/README.md](experiments/planner-screen/README.md)）：
@@ -23,8 +23,7 @@
 - **当前外部阻塞**：课题任务书第 4 项要求“在实物中落地应用”，**设备和验收标准均未确定，不得默认获准免做实物**。确认问题模板已备好于 [docs/02-thesis-directions-and-plan.md](docs/02-thesis-directions-and-plan.md) 第 3 节（待用户择机发给导师）。
 - **下一步**：
   1. 视需要用全新未筛选评测种子（如 `301–330`）在三个训练种子上统一做确认性主对照（`A0` vs `policy`）；
-  2. 将种子 2、3 配对评测结果同步至论文第 4 章（同时理顺 4.3–4.6 节叙述、更新 `logs/` 与 `52G` 资源数字）并重编 PDF；
-  3. 并行跟进导师关于实物设备与验收标准的答复。
+  2. 并行跟进导师关于实物设备与验收标准的答复（问题模板见 [docs/02-thesis-directions-and-plan.md](docs/02-thesis-directions-and-plan.md) 第 3 节）。
 
 ---
 
@@ -39,8 +38,8 @@
 | 三个训练种子固定权重配对评测（`101–130`，540 回合）+ 种子 1 保持诊断（60 回合）+ 3 项单测 | 已完成 | [experiments/planner-screen/README.md](experiments/planner-screen/README.md)、[all_seeds_summary.csv](experiments/planner-screen/all_seeds_summary.csv)、[诊断图](assets/figures/door_retention.png) |
 | 模块化工程框架（`configs/`、`src/wm_robot/`、`scripts/`、`tests/`） | 已完成 | [README.md](README.md) |
 | 65 篇核验文献库、Tier 1/2 精读笔记、基准综述、15 周开题大纲、学生导读 | 已完成 | [papers/references.bib](papers/references.bib)、[docs/03-proposal-outline.md](docs/03-proposal-outline.md)、[docs/00-start-here.html](docs/00-start-here.html) |
-| 5 章 LaTeX 本科毕业论文初稿与实编 PDF（46 页，0 错 0 警告，待同步种子 2/3 配对结果） | 已完成 | [thesis/draft-thesis.pdf](thesis/draft-thesis.pdf)、[thesis/README.md](thesis/README.md) |
-| 全新评测种子确认性对照 / 论文第 4 章同步重编 / 实物落地验证 | **待完成** | 详见第 0 节与 [docs/02-thesis-directions-and-plan.md](docs/02-thesis-directions-and-plan.md) |
+| 5 章 LaTeX 本科毕业论文初稿与实编 PDF（47 页，0 错 0 警告，已同步种子 2/3 配对结果） | 已完成 | [thesis/draft-thesis.pdf](thesis/draft-thesis.pdf)、[thesis/README.md](thesis/README.md) |
+| 全新评测种子确认性对照 / 实物落地验证 | **待完成** | 详见第 0 节与 [docs/02-thesis-directions-and-plan.md](docs/02-thesis-directions-and-plan.md) |
 
 ---
 
