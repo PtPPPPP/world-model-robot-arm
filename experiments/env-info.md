@@ -228,3 +228,11 @@ step,episode_reward,episode_success
 - 选型理由：在本机 `8 GB VRAM + 53 GB 可用磁盘 + Python 3.11 + torch 2.7.1+cu128` 条件下，它对 **3D 机械臂操作课题**的开箱适配度最高、磁盘负担最小、在线复现闭环最稳健。
 - **当前状态**：`src/tdmpc2` 已克隆（commit `332f19e4aba4bffe2dc736f45ea7f7bdc585903a`）并完成 `Meta-World v3` 适配与 smoke test；`compile=false` 作为正式基线默认配置，首批基线训练记录于 [experiments/baseline-tdmpc2.md](baseline-tdmpc2.md)。
 - **对比备选：方向 A（`DINO-WM`）**。保留在综述与开题报告对比范式中，作为「冻结预训练视觉表征 + 零样本测试时 CEM 规划」的参照系。
+
+## 6. 2026-12-29 开门规划评测前复核
+
+在仓库根目录运行 `lsb_release -a`、`uname -r`、`df -h`、`nvidia-smi`、`python3 --version`。Ubuntu 24.04.5 LTS，内核 7.0.0-56-generic，根分区可用 53G。RTX 5060 Laptop GPU，8151 MiB，驱动 595.112.07，驱动显示 CUDA 13.2。系统 Python 3.12.3，实测使用项目 `.venv` Python 3.11.18 和 PyTorch 2.7.1+cu128，CUDA 可用，两个 2×2 全 1 CUDA 张量矩阵乘积各元素为 2。`uv pip check` 通过 89 个包。沿用原环境，未安装依赖。评测期间观察到整卡使用 251 MiB 的采样点，未连续采样峰值。
+
+### 6.1 同日 16:29 开门 seed 2、3 训练前检查
+
+再次运行 `lsb_release -a`、`nvidia-smi`、`df -h /`、`python3 --version` 与 `.venv/bin/python --version`，Ubuntu 24.04.5 LTS，根分区余 53G，RTX 5060 Laptop 8151 MiB、驱动 595.112.07，训练前整卡占用 15 MiB。系统 Python 3.12.3，项目隔离环境 3.11.18，PyTorch 2.7.1+cu128，CUDA 可用，2×2 全 1 矩阵乘积各元素为 2，89 个包依赖检查通过。

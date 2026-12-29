@@ -1,8 +1,6 @@
-"""规划器扩展钩子接口骨架。
+"""TD-MPC2 规划阶段的终端 Q 聚合。"""
 
-未来挂接点参考：`src/tdmpc2/tdmpc2/tdmpc2.py` 中的 `TDMPC2._estimate_value` 与 `TDMPC2._plan`。
-"""
-
+from dataclasses import dataclass
 from typing import Any, Callable, Dict, Protocol
 
 
@@ -25,8 +23,24 @@ class IdentityPlannerHook:
         return q_values
 
 
+@dataclass(frozen=True)
+class UncertaintyPlannerHook:
+    """输入为逐头解码后的标量 Q，第一维为集成维。"""
+
+    beta: float
+    name = "ua_mppi"
+
+    def aggregate_q(self, q_values, **kwargs):
+        mean = q_values.mean(dim=0)
+        if self.beta == 0:
+            return mean
+        std = (q_values.var(dim=0, correction=0) + 1e-8).sqrt()
+        return mean - self.beta * std
+
+
 _PLANNER_REGISTRY: Dict[str, Callable[..., PlannerHook]] = {
     "identity": IdentityPlannerHook,
+    "ua_mppi": UncertaintyPlannerHook,
 }
 
 
