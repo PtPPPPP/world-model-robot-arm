@@ -1,0 +1,15 @@
+{
+  "seed": 2,
+  "exit_code": 0,
+  "wall_seconds": 1909,
+  "trainer_time": "0:31:42",
+  "samples": 191,
+  "peak_mib": 844.0,
+  "mean_mib": 618.6,
+  "peak_w": 55.02,
+  "peak_c": 70.0,
+  "video_count": 11,
+  "tensors": 72,
+  "checkpoint_bytes": 43090991,
+  "checkpoint_sha256": "5aba6b854fe15501dbf00b7959c743729189f1d6b7b2fe36683dc9ac1a4a7485"
+}

@@ -13,8 +13,8 @@ tasks:
     tier: articulated
     category: "铰接体操作"
     recommended_steps: 50000
-    status: "baseline_seed1_done"
-    notes: "首批基线已跑通（seed=1，15k 达 1.0 后在 0.5–0.7 波动）"
+    status: "baseline_seeds_1_2_3_done"
+    notes: "50k 已完成，三个训练种子末步成功率均值 76.67%，样本标准差 20.82 个百分点，见 experiments/door-baseline/README.md"
 
   mw-drawer-open:
     tier: articulated
