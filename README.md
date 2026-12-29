@@ -1,8 +1,10 @@
 # 世界模型在机械臂操作中的应用（本科毕业设计工作区）
 
-本工作区用于推进**本科毕业设计**选题 **「世界模型在机械臂操作中的应用」**，当前已锁定 **方向 B：`TD-MPC2` + 现代 `Meta-World v3` 3D 机械臂操作**（默认纯仿真闭环验证，无真机部署）。
+用 **TD-MPC2 + Meta-World v3** 研究世界模型如何指导机械臂到达和开门。当前已完成 Python 仿真，正在比较在线规划和直接执行策略时的表现。实物应用是课题目标，设备和验收要求待确认，尚无实机数据。详见[研究计划](docs/02-thesis-directions-and-plan.md)。
 
-接手前请优先阅读 [HANDOFF.md](HANDOFF.md) 与 [AGENTS.md](AGENTS.md)。
+**第一次看毕设，先打开 [《机械臂怎么学会开门？》](docs/00-start-here.html)**。在本机用浏览器打开，点“同步重播”看两次开门，再读第 2 节的大小模型对比和第 3 节的成功率曲线。录像读取本机 `logs/`，单独克隆主仓库也能阅读正文和操作曲线。
+
+当前采用 TD-MPC2 的默认单任务规模，每个模型约 496 万参数。到达任务已训练一个种子，开门任务已完成[三个独立训练种子](experiments/door-baseline/README.md)。导读曲线展示首轮训练，[论文初稿](thesis/draft-thesis.pdf)第 4 章另列开门三次训练结果。模型读入仿真状态，在内部预测多种动作的后果，每次执行一步再重新规划。想看证据，按顺序读 [首批基线](experiments/baseline-tdmpc2.md) 和 [固定模型的开门对照](experiments/planner-screen/README.md)。继续开发前请阅读 [HANDOFF.md](HANDOFF.md) 与 [AGENTS.md](AGENTS.md)。
 
 ## 1. 目录结构
 
@@ -20,6 +22,12 @@ world-model-robot-arm/
 │   ├── setup_tdmpc2.sh                    # 一键检出官方 tdmpc2 指定 commit 并应用适配补丁
 │   ├── run_train.py                       # 统一训练启动器（支持 --dry-run 与 Hydra 覆盖项）
 │   ├── run_eval.py                        # 统一 checkpoint 评测入口
+│   ├── train_door_seed.sh                # 串行运行单个开门基线并记录资源占用
+│   ├── verify_door_seed.py               # 验收与归档已完成的开门训练
+│   ├── summarize_door.py                  # 从归档重建三种子统计与曲线
+│   ├── screen_planner.py                  # 固定开门模型，配对评测规划方法
+│   ├── analyze_planner.py                 # 核对逐步记录并汇总开门结果
+│   ├── replay_door.py                     # 回放开门样例
 │   └── summarize_results.py               # 汇总 logs/eval.csv 并绘制学习曲线
 ├── src/
 │   ├── README.md                          # 上游 TD-MPC2 补丁复现说明
@@ -29,17 +37,24 @@ world-model-robot-arm/
 │       ├── paths.py                       # 统一路径管理
 │       ├── metrics.py                     # 多 seed 聚合与 Markdown 表导出
 │       ├── plotting.py                    # 无头安全学习曲线绘图
-│       └── hooks/                         # 可插拔扩展接口（规划器 / 动力学 / 扰动占位）
+│       └── hooks/                         # 规划器评测扩展，动力学和扰动接口
 ├── experiments/
 │   ├── env-info.md                        # Ubuntu 环境与验证实测记录
 │   ├── baseline-tdmpc2.md                 # 首批 TD-MPC2 基线记录（seed=1）
+│   ├── door-baseline/                     # 开门三种子训练配置、评估与统计
+│   ├── planner-screen/                    # 固定权重的规划对照与逐回合记录
 │   └── templates/experiment-record.md     # 标准化实验记录模板
 ├── docs/
+│   ├── 00-start-here.html                 # 学生导读，含录像、模型对比、曲线和自测
 │   ├── 01-literature-survey.md            # 文献综述与基准对比
 │   ├── 02-thesis-directions-and-plan.md   # 选题方向与实验设计原则
 │   ├── 03-proposal-outline.md             # 本科开题报告大纲
+│   ├── 04-related-work-draft.md           # 相关工作初稿
+│   ├── 05-benchmarks-and-metrics-survey.md # 仿真基准和评测指标
 │   └── thesis/00-outline.md               # 5 章毕业论文正文骨架
+├── thesis/                                # LaTeX 论文工程与 draft-thesis.pdf 初稿
 ├── papers/
+│   ├── references.bib                     # 参考文献库，分类索引见 bibliography.md
 │   ├── reading-list.md                    # 分级论文精读清单（Tier 1 已完成）
 │   └── notes/                             # Tier 1 精读笔记与改进方案设计稿
 └── assets/
@@ -63,9 +78,8 @@ world-model-robot-arm/
 # 1. 拉取并打补丁复现上游 TD-MPC2（若本地已有 src/tdmpc2 可跳过）
 bash scripts/setup_tdmpc2.sh
 
-# 2. 预览/启动训练（默认读取 configs/base.yaml 与 configs/ablations.yaml）
+# 2. 预览训练（默认读取 configs/base.yaml 与 configs/ablations.yaml）
 .venv/bin/python scripts/run_train.py --task mw-reach --seed 1 --variant baseline --dry-run
-.venv/bin/python scripts/run_train.py --task mw-push --seed 1 --variant baseline --steps 100000
 
 # 3. 评测已有 checkpoint
 .venv/bin/python scripts/run_eval.py \
@@ -73,8 +87,9 @@ bash scripts/setup_tdmpc2.sh
   --checkpoint logs/mw-reach/1/baseline_mw_reach_s1/models/final.pt \
   --eval-episodes 10 --save-video
 
-# 4. 汇总所有基线 eval.csv 并自动更新学习曲线图
-.venv/bin/python scripts/summarize_results.py --prefix baseline_
+# 4. 重建开门三种子曲线，保留论文中首轮单种子图
+.venv/bin/python scripts/summarize_door.py
+.venv/bin/python scripts/summarize_results.py --prefix baseline_ --no-plot
 ```
 
 ## 4. 快速导航

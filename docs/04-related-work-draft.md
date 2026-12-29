@@ -1,5 +1,7 @@
 # 第 2 章 相关工作与理论基础
 
+> 本文件保留早期首轮实验时的写作稿。继续编辑请使用[第 2 章现稿](../thesis/chapters/02-related-work.tex)，已加入多模态与 VLA。最新任务范围见[研究计划](02-thesis-directions-and-plan.md)。
+
 > **文档状态**：本科毕业设计论文**第二章「相关工作与理论基础」学术正文初稿**（已完成与 `papers/references.bib` 全部 BibTeX key 的统一对齐）。  
 > **引用格式说明**：正文统一采用 `[@key]` 引用 `papers/references.bib` 中经 `export.arxiv.org` API / IEEE DOI 核验的条目，文末附本章完整引用清单（GB/T 7714-2015 格式）。  
 > **学术红线与边界声明**：本章节仅综述已核实学术工作及仓库内已有实验事实（`experiments/baseline-tdmpc2.md` 单 `seed=1` 首批基线记录）；未实现的改进模块明确标注为“设计/拟研究方案”，未运行的指标绝不编造；全文严格限定于 **MuJoCo / Meta-World v3 纯仿真验证边界（无真机部署）**。

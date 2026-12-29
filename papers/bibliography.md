@@ -1,7 +1,7 @@
 # 参考文献分类手册（中英对照 · GB/T 7714-2015）
 
-> 收录范围：共 **59 篇**高质量文献，覆盖世界模型奠基、TD-MPC 家族与不确定性控制、非重建预训练表征、视频生成与世界-动作模型、真机操作、仿真基准以及 2025–2026 最新综述。
-> 核验口径：其中 **57 篇** arXiv 文献的标题、完整作者与首次提交年份均于 `2026-12-28` 通过 `https://export.arxiv.org/api/query` 逐条拉取核验；另 **2 篇**经典 IEEE 会议论文（`MuJoCo`、`MPPI`）通过 DOI 核验。
+> 收录范围：共 **65 篇**文献，覆盖世界模型奠基、TD-MPC 家族与不确定性控制、非重建预训练表征、视频生成与世界-动作模型、真机操作、仿真基准以及 2025–2026 最新综述。
+> 核验口径：本次增补见第八节。初版中 **57 篇** arXiv 文献的标题、完整作者与首次提交年份均于 `2026-12-28` 通过 `https://export.arxiv.org/api/query` 逐条拉取核验；另 **2 篇**经典 IEEE 会议论文（`MuJoCo`、`MPPI`）通过 DOI 核验。
 > 统一 BibTeX 库：[references.bib](references.bib)（所有 `key` 唯一，可直接供论文 LaTeX / Markdown 引用对齐）。
 
 ---
@@ -17,7 +17,8 @@
 | 五、真机世界模型与接触操作 | 2 | `finn2017visualforesight`, `wu2022daydreamer` |
 | 六、仿真引擎与机械臂操作基准 | 13 | `todorov2012mujoco`, `yu2019metaworld`, `mclean2025metaworldplus`, `tao2024maniskill3`, `mu2025robotwin` |
 | 七、2025–2026 综述 | 3 | `li2025embodiedwmsurvey`, `zhang2025maniwmsurvey`, `hou2026robotwmsurvey` |
-| **合计** | **59** | **57 arXiv + 2 IEEE DOI** |
+| 八、语言模型、多模态与 VLA | 6 | `vaswani2017attention`, `brown2020gpt3`, `radford2021clip`, `zitkovich2023rt2`, `kim2024openvla`, `black2024pi0` |
+| **合计** | **65** | **61 arXiv + 2 IEEE DOI + 2 PMLR** |
 
 ---
 
@@ -221,8 +222,19 @@
 
 ---
 
+## 八、语言模型、多模态与 VLA（6 篇）
+
+2026-12-29 对照 PMLR 会议录及 arXiv 论文页核对元数据。
+
+60. **[vaswani2017attention]** Ashish Vaswani, Noam Shazeer, Niki Parmar, et al. [Attention Is All You Need](https://arxiv.org/abs/1706.03762)[EB/OL]. arXiv:1706.03762, 2017.
+61. **[brown2020gpt3]** Tom B. Brown, Benjamin Mann, Nick Ryder, et al. [Language Models are Few-Shot Learners](https://arxiv.org/abs/2005.14165)[EB/OL]. arXiv:2005.14165, 2020.
+62. **[radford2021clip]** Alec Radford, Jong Wook Kim, Chris Hallacy, et al. [Learning Transferable Visual Models From Natural Language Supervision](https://proceedings.mlr.press/v139/radford21a.html)[C] // Proceedings of the 38th International Conference on Machine Learning. PMLR, 2021, 139: 8748-8763.
+63. **[zitkovich2023rt2]** Brianna Zitkovich, Tianhe Yu, Sichun Xu, et al. [RT-2: Vision-Language-Action Models Transfer Web Knowledge to Robotic Control](https://proceedings.mlr.press/v229/zitkovich23a.html)[C] // Proceedings of The 7th Conference on Robot Learning. PMLR, 2023, 229: 2165-2183.
+64. **[kim2024openvla]** Moo Jin Kim, Karl Pertsch, Siddharth Karamcheti, et al. [OpenVLA: An Open-Source Vision-Language-Action Model](https://arxiv.org/abs/2406.09246)[EB/OL]. arXiv:2406.09246, 2024.
+65. **[black2024pi0]** Kevin Black, Noah Brown, Danny Driess, et al. [π₀: A Vision-Language-Action Flow Model for General Robot Control](https://arxiv.org/abs/2410.24164)[EB/OL]. arXiv:2410.24164, 2024.
+
 ## 引用规范说明
 
 - 论文正文与开题报告中建议统一引用 `papers/references.bib` 中的 BibTeX key（例如 `@hansen2024tdmpc2` 或 `\cite{hansen2024tdmpc2}`）。
 - 本手册中 GB/T 7714-2015 格式超过 3 名作者的条目按标准保留前 3 名并加 `et al`；完整作者列表见 `references.bib`。
-- 严禁引用未收录于本库且未经 `export.arxiv.org` API / DOI 核验的编号。
+- 严禁引用未收录于本库且未经原文或出版方核验的编号。

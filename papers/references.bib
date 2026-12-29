@@ -1,5 +1,5 @@
 % 本科毕业设计「世界模型在机械臂操作中的应用」核验参考文献库
-% 总计 59 篇（含 57 篇经 export.arxiv.org API 逐条核验的 arXiv 文献 + 2 篇 IEEE DOI 文献）
+% 初版 59 篇（含 57 篇经 export.arxiv.org API 逐条核验的 arXiv 文献 + 2 篇 IEEE DOI 文献）
 % 生成日期：2026-12-28
 % 学术红线：严禁手动编造未核验 arXiv 编号、作者或发表年份
 % 注：assran2025vjepa2 上游 arXiv XML 将 Mojtaba Komeili 误拆为两条 author 标签，已在本库合并修正
@@ -699,4 +699,67 @@
   archivePrefix = {arXiv},
   primaryClass  = {cs.RO},
   url           = {https://arxiv.org/abs/2605.00080},
+}
+
+% 2026-12-29 增补 6 篇，合计 65 篇。PMLR 2 篇，arXiv 原文页 4 篇。
+@misc{vaswani2017attention,
+  title = {{Attention Is All You Need}},
+  author = {Ashish Vaswani and Noam Shazeer and Niki Parmar and Jakob Uszkoreit and Llion Jones and Aidan N. Gomez and Lukasz Kaiser and Illia Polosukhin},
+  year = {2017},
+  eprint = {1706.03762},
+  archivePrefix = {arXiv},
+  howpublished = {arXiv:1706.03762},
+  url = {https://arxiv.org/abs/1706.03762}
+}
+
+@misc{brown2020gpt3,
+  title = {{Language Models are Few-Shot Learners}},
+  author = {Tom B. Brown and Benjamin Mann and Nick Ryder and Melanie Subbiah and Jared Kaplan and Prafulla Dhariwal and Arvind Neelakantan and Pranav Shyam and Girish Sastry and Amanda Askell and Sandhini Agarwal and Ariel Herbert-Voss and Gretchen Krueger and Tom Henighan and Rewon Child and Aditya Ramesh and Daniel M. Ziegler and Jeffrey Wu and Clemens Winter and Christopher Hesse and Mark Chen and Eric Sigler and Mateusz Litwin and Scott Gray and Benjamin Chess and Jack Clark and Christopher Berner and Sam McCandlish and Alec Radford and Ilya Sutskever and Dario Amodei},
+  year = {2020},
+  eprint = {2005.14165},
+  archivePrefix = {arXiv},
+  howpublished = {arXiv:2005.14165},
+  url = {https://arxiv.org/abs/2005.14165}
+}
+
+@inproceedings{radford2021clip,
+  title = {{Learning Transferable Visual Models From Natural Language Supervision}},
+  author = {Radford, Alec and Kim, Jong Wook and Hallacy, Chris and Ramesh, Aditya and Goh, Gabriel and Agarwal, Sandhini and Sastry, Girish and Askell, Amanda and Mishkin, Pamela and Clark, Jack and Krueger, Gretchen and Sutskever, Ilya},
+  year = {2021},
+  booktitle = {Proceedings of the 38th International Conference on Machine Learning},
+  publisher = {PMLR},
+  volume = {139},
+  pages = {8748--8763},
+  url = {https://proceedings.mlr.press/v139/radford21a.html}
+}
+
+@inproceedings{zitkovich2023rt2,
+  title = {{RT-2: Vision-Language-Action Models Transfer Web Knowledge to Robotic Control}},
+  author = {Zitkovich, Brianna and Yu, Tianhe and Xu, Sichun and Xu, Peng and Xiao, Ted and Xia, Fei and Wu, Jialin and Wohlhart, Paul and Welker, Stefan and Wahid, Ayzaan and Vuong, Quan and Vanhoucke, Vincent and Tran, Huong and Soricut, Radu and Singh, Anikait and Singh, Jaspiar and Sermanet, Pierre and Sanketi, Pannag R. and Salazar, Grecia and Ryoo, Michael S. and Reymann, Krista and Rao, Kanishka and Pertsch, Karl and Mordatch, Igor and Michalewski, Henryk and Lu, Yao and Levine, Sergey and Lee, Lisa and Lee, Tsang-Wei Edward and Leal, Isabel and Kuang, Yuheng and Kalashnikov, Dmitry and Julian, Ryan and Joshi, Nikhil J. and Irpan, Alex and Ichter, Brian and Hsu, Jasmine and Herzog, Alexander and Hausman, Karol and Gopalakrishnan, Keerthana and Fu, Chuyuan and Florence, Pete and Finn, Chelsea and Dubey, Kumar Avinava and Driess, Danny and Ding, Tianli and Choromanski, Krzysztof Marcin and Chen, Xi and Chebotar, Yevgen and Carbajal, Justice and Brown, Noah and Brohan, Anthony and Arenas, Montserrat Gonzalez and Han, Kehang},
+  year = {2023},
+  booktitle = {Proceedings of The 7th Conference on Robot Learning},
+  publisher = {PMLR},
+  volume = {229},
+  pages = {2165--2183},
+  url = {https://proceedings.mlr.press/v229/zitkovich23a.html}
+}
+
+@misc{kim2024openvla,
+  title = {{OpenVLA: An Open-Source Vision-Language-Action Model}},
+  author = {Moo Jin Kim and Karl Pertsch and Siddharth Karamcheti and Ted Xiao and Ashwin Balakrishna and Suraj Nair and Rafael Rafailov and Ethan Foster and Grace Lam and Pannag Sanketi and Quan Vuong and Thomas Kollar and Benjamin Burchfiel and Russ Tedrake and Dorsa Sadigh and Sergey Levine and Percy Liang and Chelsea Finn},
+  year = {2024},
+  eprint = {2406.09246},
+  archivePrefix = {arXiv},
+  howpublished = {arXiv:2406.09246},
+  url = {https://arxiv.org/abs/2406.09246}
+}
+
+@misc{black2024pi0,
+  title = {{$\pi_0$: A Vision-Language-Action Flow Model for General Robot Control}},
+  author = {Kevin Black and Noah Brown and Danny Driess and Adnan Esmail and Michael Equi and Chelsea Finn and Niccolo Fusai and Lachy Groom and Karol Hausman and Brian Ichter and Szymon Jakubczak and Tim Jones and Liyiming Ke and Sergey Levine and Adrian Li-Bell and Mohith Mothukuri and Suraj Nair and Karl Pertsch and Lucy Xiaoyang Shi and James Tanner and Quan Vuong and Anna Walling and Haohuan Wang and Ury Zhilinsky},
+  year = {2024},
+  eprint = {2410.24164},
+  archivePrefix = {arXiv},
+  howpublished = {arXiv:2410.24164},
+  url = {https://arxiv.org/abs/2410.24164}
 }

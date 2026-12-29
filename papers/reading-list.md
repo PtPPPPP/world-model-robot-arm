@@ -1,8 +1,15 @@
 # 论文精读清单（世界模型 × 机械臂操作）
 
-> 说明：本清单仅收录已核实论文编号与官方开源地址的文献；全部 **59 篇**统一参考文献（57 篇经 `export.arxiv.org` API 逐条核验 + 2 篇 IEEE DOI）详见 [references.bib](references.bib) 与分类手册 [bibliography.md](bibliography.md)。每精读完一篇，在 `papers/notes/` 下新建对应笔记并在下方打勾 `[x]`。
+> 参考文献库共 65 条，见 [references.bib](references.bib) 和[分类手册](bibliography.md)。精读后在 `papers/notes/` 保存笔记并打勾。
 
----
+## 课题补充阅读（已核对出处，未逐篇精读）
+
+- [ ] [vaswani2017attention](https://arxiv.org/abs/1706.03762)　注意力如何表示序列中各位置的关系？
+- [ ] [brown2020gpt3](https://arxiv.org/abs/2005.14165)　大规模语言预训练如何支持上下文示例学习？
+- [ ] [radford2021clip](https://proceedings.mlr.press/v139/radford21a.html)　用图文对比学习区分场景与指令。
+- [ ] [zitkovich2023rt2](https://proceedings.mlr.press/v229/zitkovich23a.html)　说明如何把机器人动作转换为离散词元。
+- [ ] [kim2024openvla](https://arxiv.org/abs/2406.09246)　说明视觉编码器和语言模型如何配合，并如何利用示范适配任务。
+- [ ] [black2024pi0](https://arxiv.org/abs/2410.24164)　对比连续动作段生成和逐词元预测。
 
 ## Tier 1：必读奠基与直接基线（已完成精读）
 
