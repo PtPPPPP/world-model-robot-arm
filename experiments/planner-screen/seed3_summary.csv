@@ -1,0 +1,7 @@
+batch,mode,n,final,lost,never,wins,losses,mean_reward,median_ms
+screen,A0,30,27,3,0,0,0,1550.73,10.93
+screen,A1,30,29,1,0,2,0,1563.84,10.835
+screen,A2,30,27,3,0,0,0,1564.3,11.031
+screen,A3,30,30,0,0,3,0,1580.37,11.012
+screen,A4,30,27,3,0,0,0,1551.21,10.973
+screen,policy,30,3,24,3,0,24,1051.01,0.415
