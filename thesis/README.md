@@ -51,6 +51,8 @@ BIBINPUTS="../papers:" tectonic -X compile main.tex
 
 ## 学术红线与核查清单
 
+定稿前逐项核对[学校提交清单及当前版式差异](../docs/06-graduation-requirements-2027.md)。本目录的 PDF 为阶段性初稿，正文净字数、声明页、字体、页边距及页眉仍需按学院细则复核。
+
 - 编译后请确认 `0 errors`、无未定义引用（`??` / `undefined citation`）。
 - 仅引用 `papers/references.bib` 中经 arXiv 原文页、API、PMLR 或 IEEE DOI 核验的条目。
 - 严禁将未实测的预期收益写入结果表或摘要；纯仿真验证不得表述为真机部署。

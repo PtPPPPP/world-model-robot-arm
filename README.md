@@ -2,6 +2,8 @@
 
 用 **TD-MPC2 + Meta-World v3** 研究世界模型如何指导机械臂到达和开门。当前已完成 Python 仿真，正在比较在线规划和直接执行策略时的表现。实物应用是课题目标，设备和验收要求待确认，尚无实机数据。详见[研究计划](docs/02-thesis-directions-and-plan.md)。
 
+**[2027 届毕业设计要求与提交清单](docs/06-graduation-requirements-2027.md)** 汇总学校的开题、中期、论文、译文、查重和答辩要求。第 12–13 周需完成送审与查重，见[逐周计划](docs/03-proposal-outline.md)第 6 节。
+
 **第一次看毕设，先打开 [《机械臂怎么学会开门？》](docs/00-start-here.html)**。在本机用浏览器打开，点“同步重播”看两次开门，再读第 2 节的大小模型对比和第 3 节的成功率曲线。录像读取本机 `logs/`，单独克隆主仓库也能阅读正文和操作曲线。
 
 当前采用 TD-MPC2 的默认单任务规模，每个模型约 496 万参数。到达任务已训练一个种子，开门任务已完成[三个独立训练种子](experiments/door-baseline/README.md)。导读曲线展示首轮训练，[论文初稿](thesis/draft-thesis.pdf)第 4 章另列开门三次训练结果。模型读入仿真状态，在内部预测多种动作的后果，每次执行一步再重新规划。想看证据，按顺序读 [首批基线](experiments/baseline-tdmpc2.md) 和 [固定模型的开门对照](experiments/planner-screen/README.md)。继续开发前请阅读 [HANDOFF.md](HANDOFF.md) 与 [AGENTS.md](AGENTS.md)。
@@ -51,6 +53,7 @@ world-model-robot-arm/
 │   ├── 03-proposal-outline.md             # 本科开题报告大纲
 │   ├── 04-related-work-draft.md           # 相关工作初稿
 │   ├── 05-benchmarks-and-metrics-survey.md # 仿真基准和评测指标
+│   ├── 06-graduation-requirements-2027.md # 校级要求、提交清单及项目待核对项
 │   └── thesis/00-outline.md               # 5 章毕业论文正文骨架
 ├── thesis/                                # LaTeX 论文工程与 draft-thesis.pdf 初稿
 ├── papers/

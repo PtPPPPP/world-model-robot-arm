@@ -2,13 +2,14 @@
 
 > 面向对象：**Codex** 与后续接手开发者
 > 主运行环境：**Ubuntu 24.04.5 LTS**（`/home/ptp/world-model-robot-arm`）
-> 最后更新：2026-12-29（历史执行流水账已归档至 [docs/CHANGELOG.md](docs/CHANGELOG.md)）
+> 最后更新：2026-12-30（历史执行流水账已归档至 [docs/CHANGELOG.md](docs/CHANGELOG.md)）
 
 ---
 
 ## 0. 当前状态与下一步（一屏总览）
 
-- **Git 与远端**：`origin/main` 已同步至 `8ebb030`（本轮提交后更新），工作区干净；大体积权重、`logs/`、`outputs/`、`*.mp4` 与第三方克隆 `src/tdmpc2/` 均由 `.gitignore` 忽略。
+- **[2027 届毕业设计要求与提交清单](docs/06-graduation-requirements-2027.md)**：第 2 周提交开题，第 6–7 周中期检查，第 12–13 周送审与查重。Ubuntu 端继续实验时同步核对任务书实物要求、外文译文和论文格式，详见清单第 4 节。
+- **Git 与远端**：用 `git status -sb` 检查本地分支，确认在 `main` 且无冲突后执行 `git pull --ff-only origin main`。大体积权重、`logs/`、`outputs/`、`*.mp4` 与第三方克隆 `src/tdmpc2/` 均由 `.gitignore` 忽略。
 - **主攻方案**：**方向 B：`TD-MPC2` + 现代 `Meta-World v3`**（上游 `nicklashansen/tdmpc2` commit `332f19e4` + 3 文件补丁 `src/patches/tdmpc2-metaworld-v3.patch`），纯仿真已验证，**默认 `compile=false`**。
 - **实测环境快照**：`RTX 5060 Laptop GPU`（`8151 MiB`，`sm_120`，Driver `595.112.07`）、`30 GiB` RAM、根分区 `/` 可用 **`52G`（`82%`）**（`logs/` `296M`，`.venv/` `7.0G`）。详情见 [experiments/env-info.md](experiments/env-info.md)。
 - **核心产物最新口径**：
@@ -31,6 +32,7 @@
 
 | 阶段 | 状态 | 权威证据入口 |
 | --- | --- | --- |
+| 2027 年手册要求与开题进度 | 已整理，已检查文档相对路径、逐周计划和关键数值。未重跑仿真或编译论文 | [提交清单](docs/06-graduation-requirements-2027.md)、[开题大纲第 6 节](docs/03-proposal-outline.md) |
 | Ubuntu 硬件实测、Python 3.11 隔离环境、CUDA (`sm_120`) 与 EGL 渲染验证 | 已完成 | [experiments/env-info.md](experiments/env-info.md) |
 | `TD-MPC2 + Meta-World v3` 3 文件最小补丁、`smoke test` 与 `compile` 探测 | 已完成 | [src/README.md](src/README.md)、[env-info.md §5.4](experiments/env-info.md#54-mw-reach-独立复测2026-12-28纯仿真) |
 | 首批 50k 步基线（`mw-reach` 与 `mw-door-open`，`seed=1`） | 已完成 | [experiments/baseline-tdmpc2.md](experiments/baseline-tdmpc2.md) |
@@ -51,7 +53,7 @@
 | **实验载体** | 仿真已验证，实物待定 | 设备与验收要求均未确定，**不能推定获准免做实物**；未落实前严格区分纯仿真结论与实物缺口 |
 | **主攻基线** | 已确定 | `TD-MPC2` + `Meta-World v3`（已完成到达 1 种子、开门 3 种子 50k 基线与种子 1 固定权重 240 回合配对） |
 | **硬件与磁盘** | 已实测 | `Ubuntu 24.04.5 LTS`，`RTX 5060 Laptop 8 GB`（`sm_120`），`30 GiB` RAM，`/` 剩余 **`52G`（`82%`）**；`compile=false` |
-| **进度周期** | 已对齐 | 依据课题截图按 **15 周** 编排（第 13–14 周交初稿，第 15 周答辩），详见 [docs/03-proposal-outline.md](docs/03-proposal-outline.md) |
+| **进度周期** | 已按校级进程倒排 | 建议第 11 周完成初稿，第 12–13 周送审与查重，第 14–15 周答辩。原截图安排与新版[逐周计划](docs/03-proposal-outline.md)均保留在第 6 节。 |
 | **改进与多模态** | 候选 / 背景定位 | 原两项改进方案已降级为候选；多模态感知/VLA 当前覆盖在理论综述，仿真主实验为 39 维纯状态 |
 
 ---
