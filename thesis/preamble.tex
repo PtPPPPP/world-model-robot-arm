@@ -7,16 +7,21 @@
 % ---------- 1. 页面布局与行距 ----------
 \usepackage[
   a4paper,
-  top=2.54cm,
-  bottom=2.54cm,
+  top=2.25cm,
+  bottom=2.25cm,
   left=3.0cm,
-  right=3.0cm,
+  right=2.0cm,
   headheight=15pt,
-  headsep=12pt,
-  footskip=22pt
+  headsep=\dimexpr 0.75cm-15pt\relax,
+  footskip=0.5cm
 ]{geometry}
 \usepackage{setspace}
-\setstretch{1.4}
+\setstretch{1}
+% 五号正文以 18bp 为基线距离，高内容按 TeX 行盒自动撑开。
+\let\originalnormalsize\normalsize
+\renewcommand{\normalsize}{\originalnormalsize\fontsize{10.5bp}{18bp}\selectfont}
+\normalsize
+\setlength{\parindent}{2em}
 \setlength{\emergencystretch}{3em}
 
 % ---------- 2. 数学、符号与定理环境 ----------
@@ -24,13 +29,11 @@
 
 % ---------- 3. 正宗 LaTeX 西文/数学字体 + 本机已核验中文字体 ----------
 % 说明：在主文档 \documentclass[fontset=none]{ctexbook} 下，由 ctex 自动加载 fontspec/xeCJK。
-% 西文与数学采用经典 Latin Modern (Computer Modern OpenType 现代版)。
+% 优先使用学校指定字体，Ubuntu 上没有时输出可检查的替代字体初稿。
 \usepackage{lmodern}
-\setmainfont{lmroman10-regular.otf}[
-  BoldFont       = lmroman10-bold.otf,
-  ItalicFont     = lmroman10-italic.otf,
-  BoldItalicFont = lmroman10-bolditalic.otf,
-]
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{%
+  \typeout{DRAFT FONT: Times New Roman unavailable, using Liberation Serif}
+  \setmainfont{Liberation Serif}}
 \setsansfont{lmsans10-regular.otf}[
   BoldFont       = lmsans10-bold.otf,
   ItalicFont     = lmsans10-oblique.otf,
@@ -38,44 +41,32 @@
 ]
 \setmonofont{lmmono10-regular.otf}[BoldFont=lmmono10-regular.otf, BoldFeatures={FakeBold=1.5}]
 
-% 中文（Ubuntu 24.04 本机已通过 fc-query 核验）：
-% Noto*.ttc 中 FontIndex=0 为 JP、FontIndex=2 为 SC（Noto Sans Mono CJK SC 为 FontIndex=7）。
-% 显式指定 Path + FontIndex + BoldFeatures，确保简体字形与粗体均为纯正 SC。
-\setCJKmainfont{NotoSerifCJK-Regular.ttc}[
-  Path         = /usr/share/fonts/opentype/noto/,
-  FontIndex    = 2,
-  BoldFont     = NotoSerifCJK-Bold.ttc,
-  BoldFeatures = {FontIndex = 2},
-]
-\setCJKsansfont{NotoSansCJK-Regular.ttc}[
-  Path         = /usr/share/fonts/opentype/noto/,
-  FontIndex    = 2,
-  BoldFont     = NotoSansCJK-Bold.ttc,
-  BoldFeatures = {FontIndex = 2},
-]
-\setCJKmonofont{NotoSansCJK-Regular.ttc}[
-  Path         = /usr/share/fonts/opentype/noto/,
-  FontIndex    = 7,
-  BoldFont     = NotoSansCJK-Bold.ttc,
-  BoldFeatures = {FontIndex = 7},
-]
-\newCJKfontfamily\songti{NotoSerifCJK-Regular.ttc}[
-  Path         = /usr/share/fonts/opentype/noto/,
-  FontIndex    = 2,
-  BoldFont     = NotoSerifCJK-Bold.ttc,
-  BoldFeatures = {FontIndex = 2},
-]
-\newCJKfontfamily\heiti{NotoSansCJK-Regular.ttc}[
-  Path         = /usr/share/fonts/opentype/noto/,
-  FontIndex    = 2,
-  BoldFont     = NotoSansCJK-Bold.ttc,
-  BoldFeatures = {FontIndex = 2},
-]
-\newCJKfontfamily\kaishu{AR PL UKai CN}
-
-% --- 跨平台可移植字体切换说明（按需替换上方 6 行） ---
-% (a) Overleaf / 通用 Linux TeX Live：将 main.tex 中 fontset=none 改为 fontset=fandol，并注释上方 \setCJK* 行。
-% (b) Windows TeX Live：改用 fontset=windows，或显式设置 SimSun / SimHei / KaiTi。
+\IfFontExistsTF{SimSun}{%
+  \setCJKmainfont{SimSun}[AutoFakeBold=2]
+  \newCJKfontfamily\songti{SimSun}[AutoFakeBold=2]
+}{%
+  \typeout{DRAFT FONT: SimSun unavailable, using Noto Serif CJK SC}
+  % Tectonic may resolve the family name to the first (JP) face of the TTC.
+  \IfFileExists{/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc}{%
+    \setCJKmainfont{NotoSerifCJK-Regular.ttc}[
+      Path=/usr/share/fonts/opentype/noto/,FontIndex=2,
+      BoldFont=NotoSerifCJK-Bold.ttc,BoldFeatures={FontIndex=2}]
+  }{%
+    \setCJKmainfont{Noto Serif CJK SC}[BoldFont={Noto Serif CJK SC Bold}]
+  }
+  \newcommand{\songti}{\CJKfamily{\CJKrmdefault}}
+}
+\IfFontExistsTF{SimHei}{%
+  \setCJKsansfont{SimHei}
+  \newCJKfontfamily\heiti{SimHei}
+  \setCJKmonofont{SimHei}
+}{%
+  \setCJKsansfont{Noto Sans CJK SC}
+  \newCJKfontfamily\heiti{Noto Sans CJK SC}
+  \setCJKmonofont{Noto Sans Mono CJK SC}
+}
+\IfFontExistsTF{KaiTi}{\newCJKfontfamily\kaishu{KaiTi}[AutoFakeBold=2]}{%
+  \newCJKfontfamily\kaishu{AR PL UKai CN}[AutoFakeBold=2]}
 
 % ---------- 4. 图形、浮动体、表格与颜色 ----------
 \usepackage{xcolor}
@@ -105,7 +96,10 @@
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
 
 % ---------- 5. 算法伪代码与 TikZ 矢量绘图 ----------
-\usepackage{algorithm}
+% 使用 float 定义带编号的算法环境，避免加载旧版 algorithm.sty。
+\floatstyle{ruled}
+\newfloat{algorithm}{htbp}{loa}
+\floatstyle{plain}
 \usepackage{algpseudocode}
 \floatname{algorithm}{算法}
 \renewcommand{\algorithmicrequire}{\textbf{输入：}}
@@ -136,36 +130,33 @@
 }
 
 \usepackage{fancyhdr}
-\pagestyle{fancy}
-\fancyhf{}
-\fancyhead[L]{\small\nouppercase{\leftmark}}
-\fancyhead[R]{\small 世界模型在机械臂操作中的应用}
-\fancyfoot[C]{\small\thepage}
-\renewcommand{\headrulewidth}{0.5pt}
-\fancypagestyle{plain}{
+\fancypagestyle{thesis}{
   \fancyhf{}
-  \fancyfoot[C]{\small\thepage}
-  \renewcommand{\headrulewidth}{0pt}
+  \fancyhead[C]{\songti\zihao{-5}\bfseries\ThesisTitle}
+  \fancyfoot[C]{\songti\zihao{-5}\thepage}
+  \renewcommand{\headrulewidth}{0.4pt}
 }
+\pagestyle{thesis}
+\fancypagestyle{plain}{\pagestyle{thesis}}
 
 % ---------- 7. 章节标题样式与目录深度 ----------
 \ctexset{
   chapter = {
     name        = {第,章},
-    number      = \arabic{chapter},
-    format      = \centering\heiti\bfseries\zihao{3},
+    number      = \chinese{chapter},
+    format      = \centering\songti\bfseries\zihao{3},
     beforeskip  = 18pt,
     afterskip   = 20pt,
   },
   section = {
-    format      = \raggedright\heiti\bfseries\zihao{4},
-    beforeskip  = 14pt,
-    afterskip   = 8pt,
+    format      = \raggedright\songti\bfseries\zihao{-4},
+    beforeskip  = 11pt,
+    afterskip   = 5pt,
   },
   subsection = {
-    format      = \raggedright\heiti\bfseries\zihao{-4},
-    beforeskip  = 10pt,
-    afterskip   = 6pt,
+    format      = \raggedright\songti\bfseries\zihao{5},
+    beforeskip  = 8pt,
+    afterskip   = 5pt,
   },
   subsubsection = {
     format      = \raggedright\songti\bfseries\zihao{-4},
@@ -178,11 +169,22 @@
   listtablename  = {表格目录},
 }
 \setcounter{secnumdepth}{3}
-\setcounter{tocdepth}{2}
+\setcounter{tocdepth}{1} % 印刷目录列章、节，PDF 书签另保留小节。
+\raggedbottom
+% 目录中章名小四号，节名五号。页码右对齐。
+\makeatletter
+\renewcommand*\l@chapter[2]{%
+  \begingroup
+    \songti\bfseries\fontsize{12bp}{18bp}\selectfont
+    \@dottedtocline{0}{0pt}{4em}{#1}{#2}%
+  \endgroup}
+\makeatother
 
 % ---------- 8. 参考文献（GB/T 7714-2015 顺序编码制） ----------
 \usepackage[sort&compress]{gbt7714}
 \bibliographystyle{gbt7714-numerical}
+\setlength{\bibsep}{2pt plus 1pt}
+\renewcommand{\bibfont}{\normalfont\normalsize\raggedright}
 
 % ---------- 9. 超链接（低调学术配色） ----------
 \usepackage[
@@ -191,6 +193,7 @@
   citecolor=ThesisTeal,
   urlcolor=ThesisTeal,
   bookmarksnumbered=true,
+  bookmarksdepth=2,
   bookmarksopen=true
 ]{hyperref}
 

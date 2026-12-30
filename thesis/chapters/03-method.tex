@@ -1,152 +1,86 @@
-\chapter{方法设计}
+\chapter{基于潜在动力学的机械臂控制方法}
 \label{ch:method}
 
-本章介绍基于 \tdmpc{} 的机械臂仿真控制方法，包括系统架构、隐空间模型、规划算法和仿真接口。针对接触操作中的成功率波动，本文分别考察规划阶段的终端价值聚合和训练阶段的动力学一致性。前者已在固定模型上实现与评测，后者仍处于设计阶段。
+本文采用 \tdmpc{} 学习动作条件下的潜在动力学，并以模型预测控制实现机械臂操作。为考察执行时搜索候选动作的作用，本文保留训练所得的策略和价值网络，分别实现在线规划、直接执行策略以及不同终端价值聚合方式下的对照。下文依次说明环境接口、模型训练和决策规则。
 
-\section{问题形式化与系统总体架构}
+\section{任务定义与闭环控制}
 \label{sec:method-arch}
 
-\subsection{连续控制马尔可夫决策过程形式化}
+\subsection{观测、动作与控制时域}
 
-本文研究的三维单臂操作任务（如目标到达、开门、拉抽屉、推物与抓取放置）均建模为离散时间有限时域马尔可夫决策过程（Markov Decision Process, MDP）：
+本文基于 MuJoCo~\cite{todorov2012mujoco} 和 \mwv{} 的目标可观测环境建立控制回路。将一次控制器调用及其对应的动作执行定义为一个控制步。以 $t=0,\dots,T-1$ 表示决策时刻，$T=100$。控制器接收 $o_t\in\mathbb R^{39}$，其中包含末端位置、夹爪开合状态、物体位姿相关分量、历史观测和目标位置。仿真器内部的完整物理状态不直接输入模型。
+
+控制指令 $a_t\in[-1,1]^4$ 的前三个分量对应三个方向的末端位移控制量，第四个分量控制夹爪。每个指令在底层环境中连续执行两次。记两次返回的奖励为 $r_t^{(1)}$ 和 $r_t^{(2)}$，则单个控制步的奖励为 $r_t=r_t^{(1)}+r_t^{(2)}$。第二次调用返回的观测为 $o_{t+1}$，对应的任务成功标志用于评测。即使提前达到目标，回合也持续至第 100 个控制步。
+
+训练以期望折扣回报为优化目标。设 $\pi$ 表示控制策略，折扣因子为 $\gamma$，则
 \begin{equation}
-\mathcal{M} = (\mathcal{O}, \mathcal{A}, P, r, \gamma, T),
+ J(\pi)=\mathbb E_\pi\!\left[\sum_{t=0}^{T-1}\gamma^t r_t\right].
 \end{equation}
-其中，在 \texttt{Meta-World v3} 的目标可观测状态模式（\texttt{obs=state}）下，环境观测向量 $o_t \in \mathcal{O} \subseteq \mathbb{R}^{d_o}$（实测 $d_o = 39$）包含机械臂末端执行器位姿、夹爪开合状态、被操作物体位姿及目标位置信息；动作向量 $a_t \in \mathcal{A} = [-1, 1]^{d_a}$（实测 $d_a = 4$）对应末端增量位移与夹爪控制指令；$P(o_{t+1} \mid o_t, a_t)$ 为 MuJoCo 物理引擎~\cite{todorov2012mujoco} 驱动的未知状态转移核；$r_t = r(o_t, a_t) \in \mathbb{R}$ 为基准定义的稠密/阶段性操作奖励；$\gamma \in (0, 1)$ 为折扣因子；$T = 100$ 为包装后单回合最大决策步数（每决策步内部执行动作重复 \texttt{action\_repeat=2}）。智能体的优化目标是最大化期望折扣累积回报：
-\begin{equation}
-\max_{\pi} \; \mathbb{E}\!\left[\sum_{t=0}^{T-1} \gamma^t r(o_t, a_t)\right].
-\end{equation}
+实验中报告的回合回报为实际执行所得奖励的未折扣总和。二者分别用于学习和评测，均不同于基准在回合末给出的二值成功标志。
 
-在无解码器隐空间世界模型框架下，智能体不直接拟合高维观测转移 $P(o_{t+1} \mid o_t, a_t)$ 或像素重构，而是学习紧致潜空间映射 $z_t = E_\theta(o_t)$ 及潜在动力学转移 $\hat{z}_{t+1} = d_\theta(z_t, a_t)$，并在执行时刻依托短视界模型预测路径积分（MPPI）~\cite{williams2017mppi} 结合终端价值引导完成闭环动作规划。
+\subsection{两种决策方式}
 
-\subsection{系统总体架构与可扩展挂接点}
-
-图~\ref{fig:system-arch} 给出了本文的整体闭环系统架构。左侧为 \texttt{Meta-World v3} 仿真环境，实时产出状态观测 $o_t$ 并接收动作 $a_t$；中部为 \texttt{TD-MPC2} 五组件隐空间世界模型（编码器 $E_\theta$、潜在动力学 $d_\theta$、奖励头 $R_\theta$、策略先验 $p_\theta$ 及向量化 5-Q 集成 $Q_\theta$），并在单任务默认配置下将潜在空间维数固定为 $D = 512$；右侧为测试时 MPPI 轨迹优化器。图中虚线框标示了与 \texttt{src/wm\_robot/hooks/} 目录一一对应的两个\textbf{未来可插拔扩展挂接点}（目前默认均以透传占位实现保持上游基线不变）：挂接点一（\texttt{PlannerHook}）位于 5-Q 集成输出与 MPPI 轨迹打分之间；挂接点二（\texttt{DynamicsHook}）位于潜在动力学 rollout 与一致性损失计算之间。
+图~\ref{fig:system-arch} 展示了同一模型的两条决策路径。两者均在每个控制步读取环境反馈。在线规划分支对多个候选序列评分，执行所选序列的首个动作。直接执行分支使用策略网络的确定性输出，省去候选序列的生成、预测与排序。因此，直接执行分支仍然构成反馈控制。
 
 \begin{figure}[htbp]
 \centering
 \resizebox{\linewidth}{!}{%
-\begin{tikzpicture}[
-    >=Latex,
-    font=\small,
-    node distance=0.8cm and 1.1cm,
-    box/.style={
-        rectangle, rounded corners=3pt, draw=black!75, thick,
-        minimum height=0.95cm, minimum width=2.2cm, align=center, fill=blue!6
-    },
-    envbox/.style={
-        rectangle, rounded corners=3pt, draw=black!80, thick,
-        minimum height=1.2cm, minimum width=2.4cm, align=center, fill=gray!12
-    },
-    planbox/.style={
-        rectangle, rounded corners=3pt, draw=blue!65!black, thick,
-        minimum height=1.35cm, minimum width=2.6cm, align=center, fill=blue!12
-    },
-    hookbox/.style={
-        rectangle, rounded corners=3pt, draw=orange!75!black, thick, dashed,
-        minimum height=0.82cm, minimum width=2.55cm, align=center, fill=orange!10,
-        font=\footnotesize
-    },
-    latent/.style={
-        circle, draw=teal!70!black, thick, minimum size=1.05cm,
-        align=center, fill=teal!10
-    },
-    group/.style={
-        rectangle, rounded corners=6pt, draw=black!45, dashed, inner sep=10pt
-    }
-]
-    % Environment & Encoder
-    \node[envbox] (env) {\textbf{Meta-World v3}\\MuJoCo 仿真环境};
-    \node[box, right=1.15cm of env] (enc) {编码器 $E_\theta$\\MLP + \texttt{SimNorm}};
-    \node[latent, right=1.05cm of enc] (zt) {$z_t$\\$(\Delta^7)^{64}$};
-
-    % Four downstream heads in latent space
-    \node[box, above right=0.85cm and 1.25cm of zt, fill=teal!7] (dyn) {潜在动力学 $d_\theta$\\MLP + \texttt{SimNorm}};
-    \node[box, above=0.32cm of dyn, fill=teal!7, yshift=0cm] (rew) {奖励预测 $R_\theta$\\101-bin \texttt{two-hot}};
-    \node[box, below right=0.05cm and 1.25cm of zt, fill=teal!7] (pi) {策略先验 $p_\theta$\\$\tanh$-Gaussian};
-    \node[box, below=0.38cm of pi, fill=teal!7] (qs) {5-Q 集成 $Q_\theta$\\(\texttt{torch.vmap})};
-
-    % Planner
-    \node[planbox, right=2.1cm of $(dyn)!0.5!(qs)$] (mppi) {\textbf{MPPI 闭环规划}\\$H{=}3,\;N{=}512$\\$N_\pi{=}24,\;M{=}64$};
-
-    % Pluggable Hooks (dashed, design stage)
-    \node[hookbox, above=0.45cm of dyn, xshift=2.6cm] (hookdyn) {\textbf{扩展点二：}\texttt{DynamicsHook}\\单纯形 KL / $\Delta z_t$ 一致性\\(设计稿，默认透传)};
-    \node[hookbox, below=0.45cm of qs, xshift=0.3cm] (hookplan) {\textbf{扩展点一：}\texttt{PlannerHook}\\UA-MPPI：$\mu_Q - \beta\sigma_Q$\\(仅在评测时启用)};
-
-    % Group box for WorldModel
-    \node[group, fit=(enc)(zt)(dyn)(rew)(pi)(qs), label={[font=\footnotesize, text=black!70]below:{\texttt{TD-MPC2} 隐空间世界模型（无像素解码器，$D=512$）}}] (wmgroup) {};
-
-    % Forward arrows
-    \draw[->, thick] (env) -- node[above, font=\footnotesize] {$o_t \in \mathbb{R}^{39}$} (enc);
-    \draw[->, thick] (enc) -- (zt);
-    \draw[->, thick] (zt.east) |- (rew.west);
-    \draw[->, thick] (zt.east) |- (dyn.west);
-    \draw[->, thick] (zt.east) |- (pi.west);
-    \draw[->, thick] (zt.east) |- (qs.west);
-
-    % Heads to MPPI
-    \draw[->, thick] (rew.east) -| ([xshift=-0.45cm]mppi.north) -- (mppi.north);
-    \draw[->, thick] (dyn.east) -- node[above, font=\footnotesize] {$\hat{z}_{t+1}$} (mppi.west |- dyn.east);
-    \draw[->, thick] (pi.east) -- node[above, font=\footnotesize] {$N_\pi$ 先验} (mppi.west |- pi.east);
-    \draw[->, thick] (qs.east) -| ([xshift=-0.45cm]mppi.south) -- (mppi.south);
-
-    % Feedback action arrow to environment
-    \draw[->, thick, blue!65!black] (mppi.south) -- ++(0,-2.15) -| node[pos=0.25, below, font=\footnotesize] {执行首步动作 $a_t \in [-1,1]^4$（\texttt{action\_repeat=2}）} (env.south);
-
-    % Hook dashed connections
-    \draw[->, dashed, orange!75!black, thick] (hookdyn.west) -| (dyn.north);
-    \draw[->, dashed, orange!75!black, thick] (hookplan.east) -| ([xshift=0.35cm]mppi.south);
-    \draw[->, dashed, orange!75!black, thick] (qs.south) -- (hookplan.north |- qs.south) -- (hookplan.north);
-
-    % Legend note
-    \node[font=\footnotesize, text=black!65, above=0.15cm of rew, xshift=1.0cm] (note1) {虚线橙框：预留可插拔改进接口（未启用前严格退化为基线）};
-\end{tikzpicture}%
-}
-\caption{面向 \texttt{Meta-World v3} 的 \texttt{TD-MPC2} 闭环世界模型总体架构与预留可扩展挂接点示意。}
+\begin{tikzpicture}[>=Stealth, font=\small,
+ b/.style={draw=ThesisNavy, rounded corners=2pt, fill=ThesisLight, align=center,minimum width=2.4cm,minimum height=1.15cm},
+ a/.style={->,thick,ThesisNavy}]
+\node[b] (env) at (0,0) {仿真环境\\\mwv{}};
+\node[b] (enc) at (3.5,0) {状态编码\\$z_t=E_\theta(o_t)$};
+\node[b,minimum width=4.4cm,fill=ThesisTeal!9] (plan) at (8,1.05) {在线规划\\候选采样、预测与评分};
+\node[b,minimum width=4.4cm] (pi) at (8,-1.05) {直接执行策略\\$\tanh(\mu_\theta(z_t))$};
+\node[b] (act) at (12.5,0) {动作执行\\$a_t\in[-1,1]^4$};
+\draw[a] (env)--node[above] {$o_t$}(enc);
+\draw[a] (enc.east)--++(.45,0) |- (plan);
+\draw[a] (enc.east)--++(.45,0) |- (pi);
+\draw[a] (plan.east)-- (act.north |- plan.east) -- (act.north);
+\draw[a] (pi.east)--++(.55,0) |- (act.west);
+\draw[a] (act.south)--++(0,-1.9) -| node[pos=.25,below] {执行同一指令两次，返回下一步观测} (env.south);
+\end{tikzpicture}}
+\caption{共用模型参数的两种闭环控制方式。每个评测回合仅使用其中一条决策路径。}
 \label{fig:system-arch}
 \end{figure}
 
-\section{TD-MPC2 隐空间世界模型原理与实现}
+\section{潜在动力学与价值学习}
 \label{sec:method-tdmpc2}
 
-本文采用官方仓库 \texttt{nicklashansen/tdmpc2} 的固定版本（提交号前缀 \texttt{332f19e4}）。本节说明各模块的计算方式及在单任务状态观测下使用的默认参数。
+\subsection{模型组成}
 
-\subsection{五组件隐空间世界模型}
-
-在 \texttt{common/world\_model.py} 的 \texttt{WorldModel} 类中，单任务状态观测版 \texttt{TD-MPC2} 包含五个核心可学习模块（表~\ref{tab:wm-components}；此外可选的终止预测头 \texttt{\_termination} 仅在 \texttt{episodic=true} 时启用，而 \texttt{Meta-World v3} 为固定时域任务，默认 \texttt{episodic=false}）。
+本文采用 \tdmpc{} 的单任务配置~\cite{hansen2024tdmpc2}。表~\ref{tab:wm-components} 给出各模块之间的关系。模型直接预测潜状态、奖励与动作价值，无需将潜状态还原为图像。奖励与价值网络在训练时输出离散分布的未归一化分数，规划时将其解码为标量。
 
 \begin{table}[htbp]
 \centering
-\caption{\texttt{TD-MPC2} 五组件隐空间世界模型与本地源码模块映射（默认 \texttt{model\_size} 约 5M 参数）}
+\caption{单任务模型各模块的输入与输出}
 \label{tab:wm-components}
 \small
-\begin{tabularx}{\linewidth}{@{}l l l X@{}}
+\begin{tabularx}{\linewidth}{@{}ll >{\raggedright\arraybackslash}X@{}}
 \toprule
-组件名称 & 数学符号 & 源码位置 & 核心结构与默认参数 \\
+模块 & 记号 & 计算内容 \\
 \midrule
-编码器 & $z_t = E_\theta(o_t)$ & \texttt{world\_model.py:25} & \texttt{state} 模式为 2 层 MLP（\texttt{enc\_dim=256}），输出维数 $D{=}512$，末端接 \texttt{SimNorm} \\
-潜在动力学 & $\hat{z}_{t+1} = d_\theta(z_t, a_t)$ & \texttt{world\_model.py:26} & 拼接 $[z_t, a_t]$ 经 2 层 \texttt{NormedLinear}（\texttt{mlp\_dim=512}, LayerNorm+Mish），末端接 \texttt{SimNorm} \\
-奖励预测器 & $\hat{r}_t = R_\theta(z_t, a_t)$ & \texttt{world\_model.py:27} & 2 层 MLP 输出 $B{=}101$ 维 logits；末层权重零初始化 \\
-策略先验 & $a_t \sim p_\theta(\cdot \mid z_t)$ & \texttt{world\_model.py:29} & 输出高斯均值与对数标准差（限幅 $[-10,2]$），经 $\tanh$ 压缩 \\
-Q 函数集成 & $\hat{q}_{t,k} = Q_{\theta,k}(z_t, a_t)$ & \texttt{world\_model.py:30} & \texttt{num\_q=5} 个独立 MLP 经 \texttt{torch.vmap} 向量化并行，首层 \texttt{dropout=0.01}，末层零初始化 \\
+编码器 & $E_\theta(o_t)$ & 将 39 维观测编码为 512 维潜状态 \\
+动力学网络 & $d_\theta(z_t,a_t)$ & 由当前潜状态和动作预测下一潜状态 \\
+奖励网络 & $R_\theta(z_t,a_t)$ & 预测当前控制步的奖励 \\
+策略网络 & $p_\theta(\cdot\mid z_t)$ & 输出高斯分布参数，对采样动作作双曲正切变换 \\
+价值网络 & $Q_{\theta,k}(z_t,a_t)$ & 由五个网络分别估计同一状态与动作的价值 \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-除在线 Q 集成 \texttt{\_Qs} 外，\texttt{WorldModel} 额外维护通过 Polyak 软更新（\texttt{tau=0.01}）同步的目标网络 \texttt{\_target\_Qs} 以及用于策略梯度截断的 \texttt{\_detach\_Qs}。
-
 \subsection{单纯形归一化（SimNorm）}
 
-为防止无解码器潜空间在自回归滚动预测中出现幅值爆炸或表征塌缩，\texttt{TD-MPC2} 在编码器与动力学网络末端引入借鉴自单纯形嵌入（Simplicial Embeddings）~\cite{lavoie2023simnorm} 的 \texttt{SimNorm} 层（\texttt{common/layers.py:74--91}）。给定向量 $x \in \mathbb{R}^{D}$，将其按分组维度 $V = \texttt{simnorm\_dim}$（默认 $V = 8$）重排为 $L = D / V$ 个子向量（默认 $D = 512 \Rightarrow L = 64$），并对每组独立施加 softmax：
+编码器与动力学网络的输出均经过单纯形归一化（SimNorm）~\cite{lavoie2023simnorm,hansen2024tdmpc2}。设归一化前的向量为 $x\in\mathbb{R}^D$，将其分成 $L=D/V$ 组，每组含 $V$ 个分量，再分别计算 softmax。
 \begin{equation}
 \operatorname{SimNorm}(x)^{(l)} = \operatorname{softmax}\!\left(x_{(l-1)V+1 : lV}\right) \in \Delta^{V-1}, \qquad l = 1, \dots, L.
 \label{eq:simnorm}
 \end{equation}
-由此，所有潜状态 $z_t$ 均严格落在 $L=64$ 个 $7$-单纯形的乘积流形 $(\Delta^{V-1})^L$ 上，既具备有界范数又天然诱导组稀疏性。
+本文取 $D=512$、$V=8$，共得到 64 组非负且组内和为 1 的分量。该操作约束了潜状态的取值范围，但不能保证不同物理状态在潜空间中可以区分。
 
 \subsection{symlog 变换与 Two-Hot 分布回归}
 
-针对不同操作任务间奖励与累积回报尺度差异显著的问题，本文采用了 \texttt{DreamerV3}~\cite{hafner2023dreamerv3} 的对称对数变换与软双热（two-hot）离散分布回归：
+为处理奖励与动作价值的尺度差异，采用 \texttt{DreamerV3}~\cite{hafner2023dreamerv3} 的对称对数变换与双热编码（two-hot）进行分布回归。
 \begin{equation}
 \begin{aligned}
 \operatorname{symlog}(x) &= \operatorname{sign}(x)\ln(1 + |x|), \\
@@ -154,69 +88,74 @@ Q 函数集成 & $\hat{q}_{t,k} = Q_{\theta,k}(z_t, a_t)$ & \texttt{world\_model
 \end{aligned}
 \label{eq:symlog}
 \end{equation}
-在区间 $[v_{\min}, v_{\max}] = [-10, 10]$ 上等距划分 $B = \texttt{num\_bins} = 101$ 个桶中心 $\{b_j\}_{j=0}^{B-1}$（步长 $\Delta b = 0.2$）。标量目标 $y$ 经裁剪得 $y_c = \operatorname{clip}(\operatorname{symlog}(y), v_{\min}, v_{\max})$ 后，按相邻桶索引 $k = \lfloor (y_c - v_{\min}) / \Delta b \rfloor$ 与偏移量 $\delta = (y_c - v_{\min}) / \Delta b - k$ 构造软双热概率目标 $p^{\mathrm{th}}(y)$（在 $k$ 与 $(k+1)\bmod B$ 处分别赋权 $1-\delta$ 与 $\delta$；当 $y_c = v_{\max}$ 时 $\delta=0$，边界安全）。训练时最小化软交叉熵损失（\texttt{math.soft\_ce}）：
+在区间 $[v_{\min}, v_{\max}] = [-10, 10]$ 上等距划分 $B = \texttt{num\_bins} = 101$ 个桶中心 $\{b_j\}_{j=0}^{B-1}$（步长 $\Delta b = 0.2$）。标量目标 $y$ 经裁剪得 $y_c = \operatorname{clip}(\operatorname{symlog}(y), v_{\min}, v_{\max})$ 后，按相邻桶索引 $k = \lfloor (y_c - v_{\min}) / \Delta b \rfloor$ 与偏移量 $\delta = (y_c - v_{\min}) / \Delta b - k$ 构造软双热概率目标 $p^{\mathrm{th}}(y)$。两个相邻位置的权重分别为 $1-\delta$ 和 $\delta$。若目标达到上界，则全部权重赋给最后一个位置。训练时最小化软交叉熵损失，其中 $\ell$ 表示网络输出的未归一化分数。
 \begin{equation}
 \mathcal{L}_{\mathrm{CE}}(\ell, y) = -\sum_{j=0}^{B-1} p^{\mathrm{th}}_j(y)\,\log\operatorname{softmax}(\ell)_j,
 \end{equation}
-推理阶段则由 \texttt{math.two\_hot\_inv} 计算期望并经 $\operatorname{symexp}$ 还原为标量预测值：
+推理阶段则先在变换空间计算期望并经 $\operatorname{symexp}$ 还原为标量预测值。
 \begin{equation}
 \hat{y} = \operatorname{symexp}\!\left(\sum_{j=0}^{B-1} \operatorname{softmax}(\ell)_j \, b_j\right).
 \end{equation}
 
 \subsection{联合训练目标与优化细节}
 
-每次更新从经验池（\texttt{common/buffer.py}，基于 \texttt{SliceSampler}）采样批次大小 $256$、长度为 $H+1$ 的轨迹片段（默认预测视界 $H = \texttt{horizon} = 3$）。首先计算无梯度目标潜状态 $\bar{z}_{t+1} = \operatorname{sg}(E_\theta(o_{t+1}))$ 以及借鉴 \texttt{REDQ}~\cite{chen2021redq} 随机双 Q 最小化机制的 TD 目标：
+每次更新从经验池抽取 256 个轨迹片段。每个片段包含 $H+1$ 个观测和 $H$ 次转移，其中 $H=3$。先计算目标潜状态 $\bar{z}_{t+1} = \operatorname{sg}(E_\theta(o_{t+1}))$ 。再参照 REDQ~\cite{chen2021redq}，取随机子集中的最小价值，构造时间差分（TD）目标。
 \begin{equation}
 y_t^{\mathrm{TD}} = r_t + \gamma \min_{i \in \mathcal{I}_2} Q^{\mathrm{target}}_{\theta,i}\!\left(\bar{z}_{t+1}, a'_{t+1}\right), \qquad a'_{t+1} \sim p_\theta(\cdot \mid \bar{z}_{t+1}),
 \end{equation}
-其中 $\mathcal{I}_2 \subset \{1, \dots, 5\}$ 为每次随机无放回抽取的 2 个索引；折扣因子按 \texttt{tdmpc2.py:69--70} 的启发式公式 $\gamma = \operatorname{clip}\bigl((T/5 - 1)/(T/5),\, 0.95,\, 0.995\bigr)$ 确定，在 $T=100$ 的 \texttt{Meta-World v3} 任务上恰好取下界 $\gamma = 0.95$。
+其中 $\operatorname{sg}$ 表示停止梯度传播，$\mathcal{I}_2 \subset \{1, \dots, 5\}$ 为无放回随机抽取的两个网络索引组成的集合。折扣因子根据回合长度按 $\gamma = \operatorname{clip}\bigl((T/5 - 1)/(T/5),\, 0.95,\, 0.995\bigr)$ 确定，在 $T=100$ 的 \texttt{Meta-World v3} 任务上恰好取下界 $\gamma = 0.95$。
 
-随后从 $\hat{z}_0 = E_\theta(o_0)$ 出发在潜空间自回归展开 $H$ 步 $\hat{z}_{t+1} = d_\theta(\hat{z}_t, a_t)$，以指数衰减系数 $\rho^t$（默认 $\rho = 0.5$）加权计算世界模型联合损失（\texttt{tdmpc2.py:259--304}）：
+随后从 $\hat{z}_0 = E_\theta(o_0)$ 出发在潜空间自回归展开 $H$ 步 $\hat{z}_{t+1} = d_\theta(\hat{z}_t, a_t)$，以指数衰减系数 $\rho^t$（默认 $\rho = 0.5$）加权计算世界模型联合损失。记奖励和第 $k$ 个价值网络在 $(\hat z_t,a_t)$ 处输出的未归一化分数分别为 $\ell^r_t$ 和 $\ell^q_{t,k}$。以下表达式省略批次平均。
 \begin{equation}
 \begin{aligned}
 \mathcal{L}_{\mathrm{WM}} ={}&
 c_{\mathrm{cons}}\underbrace{\frac{1}{HD}\sum_{t=0}^{H-1}\rho^t \bigl\|\hat{z}_{t+1} - \bar{z}_{t+1}\bigr\|_2^2}_{\mathcal{L}_{\mathrm{consistency}}}
-+ c_{\mathrm{rew}}\underbrace{\frac{1}{H}\sum_{t=0}^{H-1}\rho^t \mathcal{L}_{\mathrm{CE}}(\hat{r}_t, r_t)}_{\mathcal{L}_{\mathrm{reward}}}
-\\ &+ c_{\mathrm{val}}\underbrace{\frac{1}{HK}\sum_{t=0}^{H-1}\sum_{k=1}^{K}\rho^t \mathcal{L}_{\mathrm{CE}}(\hat{q}_{t,k}, y_t^{\mathrm{TD}})}_{\mathcal{L}_{\mathrm{value}}}.
++ c_{\mathrm{rew}}\underbrace{\frac{1}{H}\sum_{t=0}^{H-1}\rho^t \mathcal{L}_{\mathrm{CE}}(\ell^r_t, r_t)}_{\mathcal{L}_{\mathrm{reward}}}
+\\ &+ c_{\mathrm{val}}\underbrace{\frac{1}{HK}\sum_{t=0}^{H-1}\sum_{k=1}^{K}\rho^t \mathcal{L}_{\mathrm{CE}}(\ell^q_{t,k}, y_t^{\mathrm{TD}})}_{\mathcal{L}_{\mathrm{value}}}.
 \end{aligned}
 \label{eq:wm-loss}
 \end{equation}
-其中真实默认超参为 $c_{\mathrm{cons}} = 20$、$c_{\mathrm{rew}} = 0.1$、$c_{\mathrm{val}} = 0.1$、$K = 5$，编码器学习率缩放为 $\eta_{\mathrm{enc}} = 0.3\eta$（$\eta = 3 \times 10^{-4}$），梯度范数裁剪上限为 $20$。策略先验 $p_\theta$ 在截断梯度的 $\operatorname{sg}(\hat{z}_{0:H})$ 上独立更新，利用 \texttt{RunningScale}（5\%--95\% 分位距指数移动平均，下限 $1.0$）归一化 Q 值并叠加熵正则项（系数 $10^{-4}$）：
+其中各项权重及网络数取 $c_{\mathrm{cons}} = 20$、$c_{\mathrm{rew}} = 0.1$、$c_{\mathrm{val}} = 0.1$、$K = 5$，编码器学习率缩放为 $\eta_{\mathrm{enc}} = 0.3\eta$（$\eta = 3 \times 10^{-4}$），梯度范数裁剪上限为 $20$。
+
+策略先验 $p_\theta$ 在截断梯度的 $\operatorname{sg}(\hat{z}_{0:H})$ 上独立更新，利用 \texttt{RunningScale}（5\%--95\% 分位距指数移动平均，下限 $1.0$）归一化 Q 值并叠加熵正则项。令 $a_t^\pi$ 为重新采样的策略动作，$\widetilde{\mathcal H}_t$ 为实现中经缩放的样本熵估计，$\lambda_{\mathrm{ent}}=10^{-4}$。
 \begin{equation}
-\mathcal{L}_\pi = -\frac{1}{H+1}\sum_{t=0}^{H}\rho^t \left[\frac{\operatorname{avg}_{i\in\mathcal{I}_2} Q_{\theta,i}(\hat{z}_t, a_t)}{S} + \lambda_{\mathrm{ent}}\mathcal{H}\!\bigl(p_\theta(\cdot \mid \hat{z}_t)\bigr)\right],
+\mathcal{L}_\pi = -\frac{1}{H+1}\sum_{t=0}^{H}\rho^t \left[\frac{\operatorname{avg}_{i\in\mathcal{I}_2} Q_{\theta,i}(\hat{z}_t, a_t^\pi)}{S} + \lambda_{\mathrm{ent}}\widetilde{\mathcal H}_t\right],
 \end{equation}
-其中 $S$ 为运行分位距尺度，且此处的 Q 评估使用随机 2 个子采样网络均值（\texttt{detach=True}）。
+其中 $S$ 为运行分位距尺度，由当前批次起始状态的价值估计更新。计算策略梯度时，固定价值网络参数，保留价值对策略动作的梯度。
 
 \subsection{带策略先验的 MPPI 测试时规划}
 
-在动作决策时刻，\texttt{TD-MPC2}（\texttt{tdmpc2.py:123--206}）不直接输出策略先验动作，而是执行融合策略先验热启动的短视界 MPPI 规划（默认 $H=3$、迭代轮数 $I=6$、总采样数 $N=512$、策略先验轨迹数 $N_\pi=24$、精英数 $M=64$、温度系数 $\kappa=0.5$、标准差上下界 $[\sigma_{\min}, \sigma_{\max}]=[0.05, 2.0]$）。每条候选动作序列 $\tau = \{a_0,\dots,a_{H-1}\}$ 的潜空间回报估计为：
+执行阶段采用模型预测路径积分（Model Predictive Path Integral，MPPI）方法的采样更新形式~\cite{williams2017mppi,hansen2024tdmpc2}。规划器从最新观测编码得到的潜状态出发，预测每条候选序列 $\tau=(a_0,\dots,a_{H-1})$ 的短期奖励。到达预测时域末端后，从策略中采样一个动作，用随机抽取的两个在线价值网络的均值估计后续回报。默认评分为
 \begin{equation}
 \hat{V}(\tau) = \sum_{t=0}^{H-1}\gamma^t \hat{r}_t + \gamma^H \operatorname{avg}_{i\in\mathcal{I}_2} Q_{\theta,i}\!\left(\hat{z}_H, \hat{a}_H\right), \qquad \hat{a}_H \sim p_\theta(\cdot \mid \hat{z}_H).
 \label{eq:mppi-val}
 \end{equation}
-完整规划过程如算法~\ref{alg:mppi} 所示（注：源码采用无跨轮动量项的简化 MPPI 更新，并在最终执行步使用 \texttt{gumbel\_softmax\_sample} 依据精英权重抽样轨迹）。
+式~\eqref{eq:mppi-val} 中的随机双网络均值用于规划评分，训练时构造 TD 目标则取两个目标网络的较小值。两个计算使用的网络参数和聚合规则均有区别。
 
-\begin{algorithm}[htbp]
-\caption{\texttt{TD-MPC2} 带策略先验的潜空间 MPPI 规划（对应 \texttt{tdmpc2.py:\_plan}）}
+每个控制步先由策略生成 $N_\pi=24$ 条候选序列，在该控制步的 $I=6$ 轮迭代中重复使用。每轮另从当前高斯分布采样 488 条序列，合计 $N=512$ 条。取评分最高的 $M=64$ 条作为精英序列，按其相对得分更新采样分布。系数 $\kappa=0.5$，标准差限制在 $[0.05,2.0]$ 内。算法~\ref{alg:mppi} 给出了从观测到动作的计算流程。
+
+\begin{algorithm}[!htb]
+\small
+\caption{\texttt{TD-MPC2} 带策略先验的潜空间 MPPI 规划}
 \label{alg:mppi}
 \begin{algorithmic}[1]
-\Require 当前观测 $o_t$，世界模型 $(E_\theta, d_\theta, R_\theta, p_\theta, Q_\theta)$，视界 $H$，迭代次数 $I$，采样数 $N$，先验轨迹数 $N_\pi$，精英数 $M$，温度 $\kappa$，上一轮均值 $\mu^{\mathrm{prev}}$
+\Require 当前观测 $o_t$，世界模型 $(E_\theta, d_\theta, R_\theta, p_\theta, Q_\theta)$，视界 $H$，迭代次数 $I$，采样数 $N$，先验轨迹数 $N_\pi$，精英数 $M$，权重系数 $\kappa$，上一轮均值 $\mu^{\mathrm{prev}}$
 \Ensure 执行动作 $a_t \in [-1, 1]^{d_a}$
 \State $z_0 \gets E_\theta(o_t)$ \Comment{编码当前状态至单纯形潜空间}
 \State 利用 $p_\theta$ 与 $d_\theta$ 前向展开 $N_\pi$ 条长度为 $H$ 的策略先验动作序列 $\{a^{(j)}_{0:H-1}\}_{j=1}^{N_\pi}$
 \State 初始化均值 $\mu \gets \mathbf{0}_{H\times d_a}$，标准差 $\sigma \gets \sigma_{\max}\mathbf{1}_{H\times d_a}$
-\If{非回合首步（\texttt{not t0}）}
+\If{当前控制步非回合首步}
     \State $\mu_{0:H-2} \gets \mu^{\mathrm{prev}}_{1:H-1}$ \Comment{跨时间步轨迹热启动}
 \EndIf
 \For{$i = 1, \dots, I$}
     \State 从 $\mathcal{N}(\mu, \operatorname{diag}(\sigma^2))$ 采样 $N - N_\pi$ 条动作序列并裁剪至 $[-1, 1]$，与先验序列合并为 $N$ 条候选
-    \State 按式~\eqref{eq:mppi-val}（或启用挂接点一后按式~\eqref{eq:ua-mppi}）并行估算回报 $\{\hat{V}_j\}_{j=1}^{N}$
+    \State 按式~\eqref{eq:mppi-val}（变体使用式~\eqref{eq:ua-mppi}）并行估算回报 $\{\hat{V}_j\}_{j=1}^{N}$
     \State 选取回报最高的 $M$ 条精英轨迹及其回报 $\{(\tau_m, \hat{V}_m)\}_{m=1}^{M}$
     \State 计算权重 $w_m = \exp\!\bigl(\kappa(\hat{V}_m - \max_n \hat{V}_n)\bigr) \big/ \sum_{n=1}^{M} \exp\!\bigl(\kappa(\hat{V}_n - \max_n \hat{V}_n)\bigr)$
     \State 更新 $\mu \gets \sum_{m=1}^{M} w_m \tau_m$，$\sigma \gets \operatorname{clip}\!\Bigl(\sqrt{\sum_{m=1}^{M} w_m (\tau_m - \mu)^2},\, \sigma_{\min},\, \sigma_{\max}\Bigr)$
 \EndFor
 \State 按权重 $\{w_m\}$ 经 Gumbel-Softmax 抽取一条精英轨迹 $\tau^*$，取首步动作 $a \gets \tau^*_0$
-\If{训练探索模式（\texttt{not eval\_mode}）}
+\If{处于训练探索阶段}
     \State $a \gets a + \sigma_0 \odot \epsilon, \quad \epsilon \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$
 \EndIf
 \State 更新 $\mu^{\mathrm{prev}} \gets \mu$
@@ -224,97 +163,60 @@ c_{\mathrm{cons}}\underbrace{\frac{1}{HD}\sum_{t=0}^{H-1}\rho^t \bigl\|\hat{z}_{
 \end{algorithmic}
 \end{algorithm}
 
-\section{面向 Meta-World v3 的仿真适配与工程框架设计}
+
+\section{仿真接口与对照方法}
 \label{sec:method-eng}
 
-\subsection{最小侵入式补丁：\texttt{tdmpc2-metaworld-v3.patch}}
+\subsection{环境接口适配}
 
-上游版本使用旧版环境接口。本研究保留原始训练流程，使用独立补丁适配 \mwv{}，其变更限于三个文件，共新增 37 行、删除 23 行。
-\begin{enumerate}
-    \item \textbf{环境封装（\texttt{metaworld.py}）}。从 \mwv{} 的目标可见任务集合创建环境，选择 \texttt{corner2} 相机，以 $384\times384$ 分辨率录制图像。重置时返回初始观测，并在首个策略动作前执行一次零动作。后续每个控制步重复执行两次动作，累加两次奖励，保留第二次的观测和成功标志。每回合在第 100 个控制步结束。
-    \item \textbf{环境入口（\texttt{envs/\_\_init\_\_.py}）}。更新日志等级设置方式，通过 Gymnasium 封装接口读取回合长度。
-    \item \textbf{\texttt{tdmpc2/common/logger.py}（$+11/-8$ 行）}：在离线模式（\texttt{enable\_wandb=false}）下保留本地视频录制器（经 \texttt{imageio.mimsave} 导出 \texttt{eval\_video/<step>.mp4}），并在评估日志 \texttt{eval.csv} 中同步记录 \texttt{episode\_success} 成功率字段。
-\end{enumerate}
+实验采用上游代码版本 \texttt{332f19e4}。针对 \mwv{}，本文根据任务名称构造目标可观测环境，统一处理环境重置和步进接口，并将状态转换为单精度向量。重置后按基线封装执行一次零动作，首个决策输入仍取自重置返回的观测。该零动作不计入 100 个控制步。仿真图像仅用于记录轨迹，不参与决策。
 
-\subsection{四层解耦实验工程框架}
+每次评测使用固定参数。直接执行策略时，记策略网络在变换前输出的高斯均值为 $\mu_\theta(z_t)$，则执行动作是
+\begin{equation}
+ a_t^{\mathrm{policy}}=\tanh(\mu_\theta(z_t)).
+\end{equation}
+这里先取高斯均值再作非线性变换，一般不等于变换后随机动作的数学期望。在线规划在评测阶段关闭最终动作的附加探索噪声，但保留候选采样、终端动作采样和精英序列抽样。因此，主对照反映两套完整决策规则之间的差异。
 
-为避免后续消融实验与配置管理污染上游 \texttt{src/tdmpc2/} 代码，仓库构建了四层解耦的轻量工程框架：
-\begin{itemize}
-    \item \textbf{配置层（\texttt{configs/}）}：集中管理 \texttt{base.yaml}（公共训练与硬件参数）、\texttt{tasks.yaml}（分层任务定义）与 \texttt{ablations.yaml}（消融开关矩阵占位）。
-    \item \textbf{接口与分析层（\texttt{src/wm\_robot/}）}。负责路径管理、指标解析、绘图和扩展接口。规划接口已注册全集成价值聚合，动力学和扰动接口保留默认行为。
-    \item \textbf{编排脚本层（\texttt{scripts/}）}：提供可复现克隆与打补丁脚本 \texttt{setup\_tdmpc2.sh}、统一训练入口 \texttt{run\_train.py}、评估入口 \texttt{run\_eval.py} 以及多 seed 聚合汇总脚本 \texttt{summarize\_results.py}。
-    \item \textbf{可视化与资产层（\texttt{assets/}）}。保存训练曲线、逐步诊断图及其他论文素材。原始模型和视频单独存放。
-\end{itemize}
+\subsection{把手误差与环境奖励的对应关系}
 
-\section{开门控制流程与实物应用条件}
+开门任务中，规划器为候选序列估计回报，评测程序则需判定门是否打开。两者使用的信号在环境内部就有差别。本文核对了所用版本中 \texttt{SawyerDoorEnvV3} 的 \texttt{compute\_reward} 和 \texttt{evaluate\_state}，并在目标可观测环境实例中检查奖励版本。环境接口的版本为 v3，奖励函数的版本参数取 v2。复现实验时需要分别核对这两个版本，因为奖励构造会改变训练数据中每次转移的监督信号。
 
-在一次开门决策中，控制器接收模拟器给出的 39 维状态，其中包含末端、夹爪、物体、历史观测和目标信息。编码器将状态映射到潜空间。规划器在潜空间中比较候选动作，例如继续拉动把手或减小位移。模型逐步预测潜状态和奖励，规划器结合三步折扣奖励和终端价值为候选序列评分。经多轮采样更新后，控制器仅执行选中序列的首个动作。仿真接口接收三个方向的位移控制量和一个夹爪控制量，随后返回新观测。下一次规划从实际返回的状态开始。
+在一次底层环境调用中，准备程度取决于末端相对把手的位置。末端尚未接近把手时，环境会根据水平距离对末端高度提出要求，避免过早降至把手附近。到达适合操作的位置后，夹爪指令也参与计分。记准备程度为 $u$，由夹爪指令线性映射得到的量为 $g=(a_4+1)/2$，其中 $a_4$ 是动作向量的第四个分量。记环境采用的 Hamacher 积为 $h$，按门铰链转角计算的开启程度为 $v$。当把手横向位置尚未满足成功条件时，底层奖励为 $2h(u,g)+8v$。其中开启程度既包含对门开始转动的判定，也包含门转至目标角度附近的连续评分。夹爪指令来自控制器，单独观察该分量无法确认手指与把手间是否已经建立有效接触。
 
-\subsection{实物应用方案与待验证条件}
+一旦横向误差满足阈值条件，环境将该次底层奖励置为 10。若一个控制步的两次调用都达标，控制器就得到 20 的奖励。若只有第二次达标，记录中的成功标志与前一种情况相同，但第一部分奖励仍由接近和开门过程决定。反过来，在第一次调用时已达标、第二次发生越界的控制步中，第一部分奖励仍然保留。由此可以解释为何同样多的达标步数可能对应不同的回合回报。对回合末状态的判断应直接依据采样时的标志，不能通过回报反算。
 
-实物平台及验收任务尚未确定。若允许采用指定点到达，可先以末端到目标的距离为评价量，记录进入容差范围的时刻、保持时长和末步误差。若要求操作物体，还需测量物体运动，单靠末端位置无法判断物体是否达标。目标容差、保持时间和试验次数均需在试验前确定。
+\subsection{规划中的随机性与回合边界}
 
-仿真中可以直接读取物体状态，实机上需明确从何获得这些量。应先核对运动学反馈、外部测量和目标标定的坐标系与时间戳，再检查动作单位、控制周期和执行范围。缺失的状态量需要另行估计，或者改变输入并重新训练模型。即使维度一致，执行器响应和接触动力学也可能不同。可先通过实测轨迹检查动作后的预测偏差，再根据设备条件决定如何适配模型。
+规划器需要在连续动作空间内用有限次预测决定下一条指令。以本实验的三步预测为例，每轮有 512 条序列，每条含三个动作，六轮累计对 $6\times512\times3=9216$ 个候选转移位置计算短期奖励。这一数值描述参与评分的批量元素个数，其中包含各轮重复使用的策略序列。同一轮的候选可以并行处理，因而不能将这个数乘以单次策略推理时间估计规划延迟。搜索结束后只有一条序列的首个动作进入环境，其余动作的后果只在模型内部计算。下一次决策的输入取自环境反馈，上一轮均值的后两项会成为新的搜索起点。
 
-若开展闭环试验，每步应记录实际观测、候选动作评分、所选动作与执行反馈，以便追溯模型如何参与控制。离线轨迹验证仅能检验已有数据上的预测表现。上述方案尚未在实体机械臂上实施。
+这种实现有两条传播随机差异的路径。其一，当前选中的指令影响物体和末端的位置，下一时刻的编码随之改变。其二，即便两次运行偶然选中相同的首步动作，精英集合及其加权均值也可能不同，下一时刻生成候选的分布便会不同。因此，配对评测要在每个回合首步关闭跨步热启动。若在每个控制步都将均值清零，则同时改变了原规划规则。本文只在回合开始时重设随机数生成器，回合内部沿用原有的采样与均值更新过程。
 
-\section{接触操作中的候选方法与验证范围}
-\label{sec:method-improvements}
+评价一次规划失败还要区分初始场景、训练参数与规划采样三个因素。改变环境的随机种子可以改变门的位置，重新训练会同时改变编码、动力学和策略。若这两项同时变化，就难以判断同一模型在相同场景下能否重复完成操作。为单独考察第三项，可先用固定场景编号重建环境并读取初始观测，随后再设置用于规划的随机种子。比较前须核对重置返回值，并按原种子复跑已知轨迹，以检验数据读取、模型加载和回合边界处理是否一致。该方法只控制可复核的条件，不能保证不同硬件或数值库上的浮点轨迹逐位相同。
 
-针对开门任务中的回报与成功率差异，本文参考有关规划误差和不确定性控制的研究~\cite{feng2023fowm,lin2025tdmpc2constraint,nguyen2025doublyaware,evers2026efficienttdmpc}，设计两项可独立启用的改动。固定权重评测仅改变推理时的规划规则，训练阶段的正则项尚未实测。
-
-\subsection{不确定性感知悲观 MPPI 规划（UA-MPPI）}
+\subsection{终端价值的聚合与分歧惩罚}
 \label{sec:method-uamppi}
 
-\paragraph{动机与源码诊断。}
-规划器在每轮迭代中随机选择两个 Q 网络，采用二者的平均预测作为终端价值。若不同网络在某些候选状态上分歧较大，随机抽取可能改变这些轨迹的排名。受集成预测和保守规划研究~\cite{chua2018pets,yu2020mopo,feng2023fowm,evers2026efficienttdmpc} 启发，本文使用全部五个网络的预测，并考察惩罚分歧能否提高末步成功率。网络分歧仅作为不确定性的代理，其大小不能直接表明预测误差或高估方向。
-
-\paragraph{数学定义。}
-对终端潜状态动作对 $(\hat{z}_H, \hat{a}_H)$，全部 $K=5$ 个 Q 网络经 \texttt{two\_hot\_inv} 还原为标量 $\{\hat{Q}_k\}_{k=1}^{K}$，据此计算集成均值与标准差：
+对终端潜状态动作对 $(\hat{z}_H, \hat{a}_H)$，将 $K=5$ 个价值网络的输出分别解码为标量 $\{\hat{Q}_k\}_{k=1}^{K}$，据此计算集成均值与分歧量。
 \begin{equation}
 \mu_Q = \frac{1}{K}\sum_{k=1}^{K}\hat{Q}_k, \qquad
 \sigma_Q = \sqrt{\frac{1}{K}\sum_{k=1}^{K}(\hat{Q}_k - \mu_Q)^2 + \epsilon},
 \end{equation}
-其中 $\epsilon$ 为数值稳定小量。构造下置信界（Lower Confidence Bound, LCB）悲观规划价值以替代式~\eqref{eq:mppi-val} 中的随机双 Q 均值：
+其中 $\epsilon$ 为数值稳定小量。以集成均值减去分歧惩罚项，替换式~\eqref{eq:mppi-val} 中的随机双网络均值。
 \begin{equation}
 \hat{V}_{\mathrm{UA}}(\tau) = \sum_{t=0}^{H-1}\gamma^t \hat{r}_t + \gamma^H \bigl(\mu_Q - \beta\,\sigma_Q\bigr).
 \label{eq:ua-mppi}
 \end{equation}
 取 $\epsilon=10^{-8}$。当 $\beta=0$ 时，规划器使用五个网络的平均值。将该设置与原版随机双 Q 比较，可考察聚合方式的影响。再将 $\beta>0$ 与五网络均值比较，可单独考察惩罚项的影响。
 
-\paragraph{工程挂接位置。}
-评测脚本 \texttt{screen\_planner.py} 仅在规划时替换终端 Q 的聚合方式。脚本读取全部网络的输出，逐头解码后调用 \texttt{PlannerHook}，不改变模型权重、策略先验或训练目标。各组在相同的初始观测下使用相同的规划随机种子。为保持后续采样序列对齐，全集成组仍执行一次与基线相同的随机排列操作，丢弃其结果。
+\paragraph{对照条件。}
+评测脚本 \texttt{screen\_planner.py} 仅在规划时替换终端 Q 的聚合方式。脚本读取全部网络的输出，分别解码后调用 \texttt{PlannerHook}，不改变模型权重、策略先验或训练目标。各组在相同的初始观测下使用相同的规划随机种子。为保持后续采样序列对齐，全集成组仍执行一次与基线相同的随机排列操作，丢弃其结果。
 
-\subsection{单纯形几何感知的动力学一致性与差分转移正则}
-\label{sec:method-simplicial}
+\subsection{达标后的位移干预}
 
-\paragraph{动机与源码诊断。}
-由式~\eqref{eq:simnorm} 可知，\texttt{SimNorm} 将潜状态约束在 $L=64$ 个 $V=8$ 维概率单纯形的乘积空间上，但式~\eqref{eq:wm-loss} 中原版一致性损失 \texttt{tdmpc2.py:275} 仍采用各向同性的欧氏均方误差（MSE）。这带来两点潜在失配：（1）欧氏 MSE 在概率接近边界（$0$ 或 $1$，即 \texttt{SimNorm} 所追求的组稀疏状态）时梯度变弱，对接触建立/脱离引起的局部关键子空间跃迁不够敏感；（2）相邻帧间多数背景或非接触状态保持静止，缺少对状态变化量 $\Delta z_t = z_{t+1} - z_t$ 的显式约束时，动力学模型易于依赖“滞后平滑复制”降低平均 MSE，导致多步自回归 rollout 漂移。
+为检验连续达标后减少末端移动是否有助于降低回落次数，本文另设一组任务相关的干预。若连续三个控制步的把手横向误差均不超过 80\,mm，则下一步将三个方向的位移指令置零，夹爪指令沿用前一步的取值。若误差超过阈值，下一步恢复规划器输出。干预依据观测中的位置计算，不读取环境返回的成功标志。规划器在每一步仍执行完整的搜索过程。
 
-\paragraph{数学定义。}
-将预测潜状态 $\hat{z}_{t+1}$ 与 stop-grad 目标编码 $\bar{z}_{t+1} = \operatorname{sg}(E_\theta(o_{t+1}))$ 按 \texttt{simnorm\_dim} ($V=8$) 重排为 $L=64$ 个概率分布，并对每组下界裁剪至 $\epsilon = 10^{-6}$ 后重新归一化。定义分组单纯形 KL 散度及其对称版本（SKL）：
-\begin{equation}
-\begin{aligned}
-\mathcal{L}_{\mathrm{KL}}^{(t)} &= \frac{1}{L}\sum_{l=1}^{L} D_{\mathrm{KL}}\!\left(\bar{z}_{t+1}^{(l)} \;\Big\|\; \hat{z}_{t+1}^{(l)}\right), \\
-\mathcal{L}_{\mathrm{SKL}}^{(t)} &= \frac{1}{2L}\sum_{l=1}^{L}\Bigl[D_{\mathrm{KL}}\!\left(\bar{z}_{t+1}^{(l)} \;\|\; \hat{z}_{t+1}^{(l)}\right) + D_{\mathrm{KL}}\!\left(\hat{z}_{t+1}^{(l)} \;\|\; \bar{z}_{t+1}^{(l)}\right)\Bigr].
-\end{aligned}
-\label{eq:simplicial-kl}
-\end{equation}
-进一步，令 $\hat{z}_0 = \bar{z}_0 = E_\theta(o_0)$，定义显式差分转移（Delta / Velocity）一致性损失以约束单步演化方向与幅值：
-\begin{equation}
-\mathcal{L}_{\Delta}^{(t)} = \bigl\|(\hat{z}_{t+1} - \hat{z}_t) - \operatorname{sg}(\bar{z}_{t+1} - \bar{z}_t)\bigr\|_2^2.
-\label{eq:delta-loss}
-\end{equation}
-最终将式~\eqref{eq:wm-loss} 中的动力学一致性项推广为：
-\begin{equation}
-\mathcal{L}_{\mathrm{consistency}}^{\mathrm{ext}} = \frac{1}{H}\sum_{t=0}^{H-1}\rho^t \Bigl[\frac{\lambda_{\mathrm{mse}}}{D}\|\hat{z}_{t+1} - \bar{z}_{t+1}\|_2^2 + \lambda_{\mathrm{kl}}\mathcal{L}_{\mathrm{(S)KL}}^{(t)} + \lambda_{\Delta}\mathcal{L}_{\Delta}^{(t)}\Bigr].
-\label{eq:ext-cons}
-\end{equation}
-当 $\lambda_{\mathrm{mse}}=1, \lambda_{\mathrm{kl}}=0, \lambda_{\Delta}=0$ 时，式~\eqref{eq:ext-cons} \textbf{严格退化为原版 \texttt{TD-MPC2}}。为控制风险（如极端稀疏位置 KL 梯度尖峰与尺度失衡），后续实现拟采用对称 SKL、下界平滑裁剪（思想呼应 \texttt{DreamerV3} 的 \texttt{unimix}~\cite{hafner2023dreamerv3}）及现有梯度裁剪，并在单任务单 seed 上校准 $\lambda_{\mathrm{kl}}, \lambda_{\Delta}$ 与 \texttt{consistency\_coef=20} 的量级关系。此外，对数空间残差转移 $\hat{z}_{t+1} = \operatorname{SimNorm}(\alpha\log(z_t+\epsilon) + f_\theta(z_t, a_t))$ 作为可选附加结构消融保留，不与主损失强制捆绑以保证归因清晰。
-
-\paragraph{工程挂接位置与诊断指标。}
-计划在 \texttt{common/math.py} 新增 \texttt{simplicial\_kl} 工具函数，并在 \texttt{tdmpc2.py:\_update} 通过 \texttt{src/wm\_robot/hooks/dynamics.py} 的 \texttt{DynamicsHook.auxiliary\_loss} 注入附加项。评估阶段拟同步统计开环 rollout 潜空间预测误差（视界 $h \in \{1, 2, 3, 5, 10\}$ 步的 MSE 与单纯形 KL 漂移曲线），以检验预测误差与闭环成功率是否同步变化。
+该规则直接改变控制指令，不能将物体约束在某个位置。为避免将指令置零等同于物体静止，后文将其称为位移置零干预。该试验使用独立的一批初始场景，仅在第一个开门模型上开展。
 
 \section{本章小结}
 
-本章给出了基线模型、训练目标与在线规划过程，并说明了仿真环境对连续动作、奖励和成功标志的处理。下一章报告基线复现与固定模型下的规划对照，并分析开门任务中的达标与保持行为。
+本文给出了从观测编码、潜状态预测到动作执行的控制过程。训练与规划使用不同的价值聚合规则。固定模型参数后，主对照改变动作选择方式，辅助对照分别改变终端评分或达标后的位移指令。下一章在相应的配对条件下评价这些决策规则。

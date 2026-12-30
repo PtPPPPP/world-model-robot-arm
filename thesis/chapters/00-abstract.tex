@@ -1,30 +1,27 @@
 % !TEX root = ../main.tex
-% ============================================================
-% 中英文摘要与关键词
-% ============================================================
-
 \chapter*{摘\quad 要}
 \addcontentsline{toc}{chapter}{摘要}
 
-机械臂一度打开了门，为什么回合结束时又未能达标？本文在基于 Python 的 \mwv{} 仿真中研究世界模型如何参与机械臂控制。控制器利用 \tdmpc{} 从低维状态预测候选动作序列的后果，结合预期奖励和终端价值选择动作，每执行一步就根据新观测重新规划。
+机械臂开门后，把手可能再次离开目标区。为区分在线规划对进入目标区和末步达标的影响，本文在 \mwv{} 中用到达任务检验控制流程，用开门任务比较 \tdmpc{} 在线规划与直接执行策略。三个模型各训练五万步，冻结参数后按初始场景配对，逐步记录把手误差和达标标志，区分从未达标与达标后回落两类失败。
 
-本文对到达任务训练一次，对开门任务独立训练三次，每次训练 50{,}000 个控制步。最后一次在线评估中，到达任务在 10 个回合中成功 8 次。开门任务的三个模型分别成功 7、6 和 10 次，每次评估均含 10 个回合。三个训练种子的平均末步成功率为 76.67\%，样本标准差为 20.82 个百分点。
+在三十个探索场景中，规划的末步成功率平均高出 28.89 个百分点。在另三十个验证场景中，规划与策略的平均末步成功率为 76.67\% 和 42.22\%，逐模型差值为 13.33、10.00 和 80.00 个百分点，均值为 34.44 个百分点，样本标准差为 39.49 个百分点。两组单步决策耗时中位数的均值为 11.27 和 0.43\,ms。
 
-为区分打开门与保持目标状态，本文分别固定开门任务三个训练种子的最终权重，在完全相同的 30 个配对场景（评测种子 101--130）中比较在线规划与直接执行策略均值。在线规划在三个模型上均实现全部 30 个场景曾达标，末步成功分别为 16、25 与 27 个（跨训练种子均值 75.56\%，样本标准差 19.53 个百分点）。前馈策略的末步成功分别为 14、25 与 3 个（均值 46.67\%，样本标准差 36.67 个百分点）；其中第三个模型的前馈策略在 27 个曾达标场景中有 24 个在末步回落，而在线规划保持了 27 个达标。种子 1 中观察到的回落回合回报高于成功回合现象未在种子 2、3 复现。跨三个训练种子，五头均值不低于原双 Q 基线，但对价值网络分歧施加惩罚仍未显现一致正向增益。上述配对场景曾在种子 1 上用于探索筛选；全新未筛选场景确认性评测与实体机械臂验证尚待完成。
+两批差异主要来自第三个模型。在其验证批次的 24 次规划独胜中，策略有 22 次曾达标后回落。第一个模型在三个场景中规划全程未达标。固定该模型，对验证场景各重新采样五次，三十个场景中有十六个同时出现末步成功与失败。在线规划增加了计算开销，收益和失败类型随模型而异。结论限于仿真，尚待实体机械臂验证。
 
 \vspace{1em}
-\noindent\textbf{关键词：}世界模型、机械臂操作、\tdmpc{}、模型预测控制、Meta-World~v3
+\noindent\textbf{关键词：}世界模型；机械臂操作；模型预测控制；\tdmpc{}；配对评测
 
 \clearpage
-
 \chapter*{Abstract}
 \addcontentsline{toc}{chapter}{Abstract}
 
-A robot arm can open a door and still fail the task by the end of an episode. We study how a world model guides reaching and door opening in the Python-based \mwv{} simulator. Given a low-dimensional state, \tdmpc{} predicts the consequences of candidate action sequences in latent space. The planner scores each sequence using predicted rewards and a terminal value, executes the first action, and replans from the next observation.
+A robot can open a door and then let the handle leave the target region before the episode ends. Final-step success alone cannot distinguish this failure from never reaching the target. This study compares online search using a learned world model with direct policy execution under identical \tdmpc{} model parameters.
 
-We trained one reaching model and three independent door-opening models for 50,000 control steps each. In the last online evaluation, the reaching model succeeded in eight of ten episodes. The three door-opening models succeeded in seven, six, and ten of ten episodes, respectively. Their mean final-step success rate was 76.67\%, with a sample standard deviation of 20.82 percentage points.
+We implemented a closed-loop controller in \mwv{}. We used reaching to verify the control loop and door opening to compare decision rules. Three door-opening models were trained independently for 50,000 control steps each. With their parameters fixed, we screened decision rules in 30 initial scenarios. We then compared the default planner with direct policy execution in 30 additional scenarios held out from screening. The primary outcome was the paired difference in final-step success rates. Stepwise records distinguished episodes that never reached the target from those that reached it but ended outside it.
 
-To separate opening the door from maintaining the goal state, we froze the final checkpoint of all three door-opening models and compared online planning with direct execution of the policy mean across the same 30 paired scenarios (evaluation seeds 101--130). Online planning reached the target region in all 30 scenarios for every model and succeeded at the final step in 16, 25, and 27 episodes (mean 75.56\%, sample std 19.53 percentage points). The policy mean succeeded at the final step in 14, 25, and 3 episodes (mean 46.67\%, sample std 36.67 percentage points); in the third run, 24 of 27 previously successful policy rollouts fell back before termination, whereas planning retained 27 successes. The return inversion observed in seed 1 did not recur in seeds 2 or 3. Five-head averaging matched or exceeded two-head sampling across all three models, while penalizing critic disagreement still showed no consistent positive gain. Because these 30 scenarios were previously used for exploratory screening on seed 1, confirmatory evaluation on unseen scenarios and validation on a physical arm remain open.
+In the exploratory batch, online planning exceeded direct policy execution by 28.89 percentage points on average. In the validation batch, mean final-step success was 76.67\% with planning and 42.22\% with direct execution. The paired differences were 13.33, 10.00, and 80.00 percentage points, with a mean of 34.44 and a sample standard deviation of 39.49 percentage points. Across models, median decision times averaged 11.27\,ms for planning and 0.43\,ms for direct execution.
+
+Planning required more computation per decision. The third model accounted for most of the difference in both batches. In the validation batch, only the planner succeeded at the final step in 24 scenarios for this model. In 22 of these scenarios, the policy reached the target but ended outside it. For the first model, the planner never reached the target in three validation episodes. With this model fixed, we repeated planning five times per validation scenario using different random seeds. In 16 of the 30 scenarios, the five runs included both final-step success and failure. Both the benefit of planning and the types of failure varied across models. These findings concern three models in a single simulated task. Evaluation on a physical arm remains open.
 
 \vspace{1em}
-\noindent\textbf{Keywords:} World Models, Robotic Manipulation, \tdmpc{}, Model Predictive Control, Meta-World~v3
+\noindent\textbf{Keywords:} World Models, Robotic Manipulation, Model Predictive Control, \mbox{\tdmpc{}}, Paired Evaluation

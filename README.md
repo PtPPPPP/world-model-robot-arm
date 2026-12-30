@@ -1,12 +1,16 @@
 # 世界模型在机械臂操作中的应用（本科毕业设计工作区）
 
-用 **TD-MPC2 + Meta-World v3** 研究世界模型如何指导机械臂到达和开门。当前已完成 Python 仿真，正在比较在线规划和直接执行策略时的表现。实物应用是课题目标，设备和验收要求待确认，尚无实机数据。详见[研究计划](docs/02-thesis-directions-and-plan.md)。
+用 **TD-MPC2 + Meta-World v3** 研究世界模型如何指导机械臂到达和开门。已完成 Python 仿真和[独立场景验证](experiments/door-validation/README.md)。实物应用是课题目标，设备和验收要求待确认，尚无实机数据。详见[研究计划](docs/02-thesis-directions-and-plan.md)。
 
 **[2027 届毕业设计要求与提交清单](docs/06-graduation-requirements-2027.md)** 汇总学校的开题、中期、论文、译文、查重和答辩要求。第 12–13 周需完成送审与查重，见[逐周计划](docs/03-proposal-outline.md)第 6 节。
 
+**开题报告（待签审）**　[Word 可编辑稿](docs/07-proposal-report.docx) · [PDF 预览](docs/07-proposal-report.pdf) · [正文底稿](docs/07-proposal-report.md)。已按附表 19 整理，需核对正式任务书并补齐信息与签审。
+
 **第一次看毕设，先打开 [《机械臂怎么学会开门？》](docs/00-start-here.html)**。在本机用浏览器打开，点“同步重播”看两次开门，再读第 2 节的大小模型对比和第 3 节的成功率曲线。录像读取本机 `logs/`，单独克隆主仓库也能阅读正文和操作曲线。
 
-当前采用 TD-MPC2 的默认单任务规模，每个模型约 496 万参数。到达任务已训练一个种子，开门任务已完成[三个独立训练种子](experiments/door-baseline/README.md)。导读曲线展示首轮训练，[论文初稿](thesis/draft-thesis.pdf)第 4 章另列开门三次训练结果。模型读入仿真状态，在内部预测多种动作的后果，每次执行一步再重新规划。想看证据，按顺序读 [首批基线](experiments/baseline-tdmpc2.md) 和 [固定模型的开门对照](experiments/planner-screen/README.md)。继续开发前请阅读 [HANDOFF.md](HANDOFF.md) 与 [AGENTS.md](AGENTS.md)。
+当前采用 TD-MPC2 的默认单任务规模，每个模型约 496 万参数。到达任务已训练一个种子，开门任务已完成[三个独立训练种子](experiments/door-baseline/README.md)。导读曲线展示首轮训练，[论文初稿](thesis/draft-thesis.pdf)第 4 章另列开门三次训练结果和[独立场景的 180 回合验证](experiments/door-validation/README.md)。模型读入仿真状态，在内部预测多种动作的后果，每次执行一步再重新规划。想看证据，按顺序读 [首批基线](experiments/baseline-tdmpc2.md) 和 [固定模型的开门对照](experiments/planner-screen/README.md)。继续开发前请阅读 [HANDOFF.md](HANDOFF.md) 与 [AGENTS.md](AGENTS.md)。
+
+[末段达标与重复采样报告](experiments/door-resampling/README.md)提供论文第 4.6–4.7 节的计数表、复核命令和答辩回放。复用原验证数据分析连续达标，另对第一个模型追加 150 回合仿真，独立训练模型数量仍为 3。
 
 ## 1. 目录结构
 
@@ -28,7 +32,11 @@ world-model-robot-arm/
 │   ├── verify_door_seed.py               # 验收与归档已完成的开门训练
 │   ├── summarize_door.py                  # 从归档重建三种子统计与曲线
 │   ├── screen_planner.py                  # 固定开门模型，配对评测规划方法
+│   ├── analyze_validation.py              # 核对新场景配对并重建验证图表
 │   ├── analyze_planner.py                 # 核对逐步记录并汇总开门结果
+│   ├── resample_door.py                   # 固定场景，改变规划采样种子
+│   ├── analyze_resampling.py              # 复核重复试验和连续达标窗口
+│   ├── count_thesis.py                    # 估算正文和摘要字数，核对引用顺序
 │   ├── replay_door.py                     # 回放开门样例
 │   └── summarize_results.py               # 汇总 logs/eval.csv 并绘制学习曲线
 ├── src/
@@ -44,6 +52,8 @@ world-model-robot-arm/
 │   ├── env-info.md                        # Ubuntu 环境与验证实测记录
 │   ├── baseline-tdmpc2.md                 # 首批 TD-MPC2 基线记录（seed=1）
 │   ├── door-baseline/                     # 开门三种子训练配置、评估与统计
+│   ├── door-validation/                   # 新场景 301–330，按预定方案验证 A0 与 policy
+│   ├── door-resampling/                   # 采样诊断及原验证末段配对分析
 │   ├── planner-screen/                    # 固定权重的规划对照与逐回合记录
 │   └── templates/experiment-record.md     # 标准化实验记录模板
 ├── docs/
@@ -54,6 +64,7 @@ world-model-robot-arm/
 │   ├── 04-related-work-draft.md           # 相关工作初稿
 │   ├── 05-benchmarks-and-metrics-survey.md # 仿真基准和评测指标
 │   ├── 06-graduation-requirements-2027.md # 校级要求、提交清单及项目待核对项
+│   ├── 07-proposal-report.{docx,pdf,md}  # 开题报告、预览及正文底稿
 │   └── thesis/00-outline.md               # 5 章毕业论文正文骨架
 ├── thesis/                                # LaTeX 论文工程与 draft-thesis.pdf 初稿
 ├── papers/
@@ -92,6 +103,8 @@ bash scripts/setup_tdmpc2.sh
 
 # 4. 重建开门三种子曲线，保留论文中首轮单种子图
 .venv/bin/python scripts/summarize_door.py
+.venv/bin/python scripts/analyze_validation.py
+.venv/bin/python scripts/analyze_resampling.py
 .venv/bin/python scripts/summarize_results.py --prefix baseline_ --no-plot
 ```
 

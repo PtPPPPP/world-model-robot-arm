@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from screen_planner import math, planner
+from screen_planner import math, planner, select_modes
 
 
 class MockModel:
@@ -40,6 +40,13 @@ class PlannerTest(unittest.TestCase):
                 torch.manual_seed(110)
                 torch.randperm(5)
                 torch.testing.assert_close(after, torch.rand(4))
+
+    def test_select_modes(self):
+        self.assertEqual(select_modes(), ["A0", "A1", "A2", "A3", "A4", "policy"])
+        self.assertEqual(select_modes(probe=True), ["A0", "hold"])
+        self.assertEqual(select_modes(primary=True), ["A0", "policy"])
+        with self.assertRaises(ValueError):
+            select_modes(probe=True, primary=True)
 
     def test_original_and_policy(self):
         for mode in ["A0", "policy", "hold"]:

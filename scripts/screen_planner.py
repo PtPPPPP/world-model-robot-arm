@@ -55,11 +55,14 @@ def planner(agent, mode):
             del model.Q
 
 
-def rollout(agent, env, seed, hold=False, frames=None):
+def rollout(agent, env, seed, hold=False, frames=None, *, planner_seed=None):
     set_seed(seed)
     env.unwrapped.seed(seed)
     obs = env.reset()
     initial = hashlib.sha256(obs.numpy().tobytes()).hexdigest()
+    if planner_seed is not None:
+        # Separate PyTorch planner draws from environment initialization.
+        torch.manual_seed(planner_seed)
     flags, errors, rewards, timings = [], [], [], []
     consecutive = 0
     previous_grip = None
@@ -94,12 +97,20 @@ def rollout(agent, env, seed, hold=False, frames=None):
                 error_mm=" ".join(f"{x*1000:.2f}" for x in errors))
 
 
+def select_modes(*, probe=False, primary=False):
+    if probe and primary:
+        raise ValueError("probe and primary are mutually exclusive")
+    if primary:
+        return ["A0", "policy"]
+    return ["A0", "hold"] if probe else list(SCREEN)
+
+
 @hydra.main(version_base="1.3", config_path=str(TDMPC2_PKG_DIR), config_name="config")
 def main(cfg):
     if cfg.task != "mw-door-open" or cfg.num_q != 5 or cfg.compile or not cfg.mpc:
         raise ValueError("Use task=mw-door-open compile=false with default 5-Q MPC")
     cfg = parse_cfg(cfg)
-    variants = ["A0", "hold"] if cfg.get("probe", False) else list(SCREEN)
+    variants = select_modes(probe=cfg.get("probe", False), primary=cfg.get("primary", False))
     if cfg.eval_episodes < 1:
         raise ValueError("eval_episodes must be positive")
     ckpt = Path(to_absolute_path(cfg.checkpoint))

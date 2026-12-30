@@ -4,7 +4,7 @@
 % 编译方式：cd thesis && ./build.sh
 %   或手动：BIBINPUTS="../papers:" tectonic -X compile main.tex
 % ============================================================
-\documentclass[a4paper,12pt,oneside,fontset=none]{ctexbook}
+\documentclass[a4paper,zihao=5,oneside,fontset=none]{ctexbook}
 
 \input{preamble}
 
@@ -12,11 +12,13 @@
 \newcommand{\ThesisTitle}{世界模型在机械臂操作中的应用}
 \newcommand{\ThesisTitleEn}{World Models for Robotic Manipulation}
 \newcommand{\ThesisSchool}{[填写学院名称]}
-\newcommand{\ThesisMajor}{[填写专业名称]}
+\newcommand{\ThesisMajor}{自动化}
 \newcommand{\ThesisAuthor}{[填写学生姓名]}
-\newcommand{\ThesisID}{[填写学号]}
+\newcommand{\ThesisClass}{[班级]}
+\newcommand{\ThesisID}{[学号]}
+\newcommand{\ThesisSupervisor}{[督导教师]}
 \newcommand{\ThesisAdvisor}{[填写指导教师]}
-\newcommand{\ThesisDate}{2026年12月}
+\newcommand{\ThesisDate}{[起始年月] 至 [结束年月]}
 
 \hypersetup{
   pdftitle  = {\ThesisTitle},
@@ -30,32 +32,28 @@
 \hypersetup{pageanchor=false}
 \begin{titlepage}
   \centering
-  \vspace*{1.6cm}
-  {\heiti\zihao{2}\bfseries 本科毕业论文（设计）\par}
-  \vspace{1.2cm}
-  \rule{\textwidth}{1.5pt}\\[0.6cm]
-  {\heiti\zihao{-2}\bfseries \ThesisTitle \par}
-  \vspace{0.4cm}
-  {\rmfamily\zihao{4} \ThesisTitleEn \par}
-  \vspace{0.4cm}
-  \rule{\textwidth}{1.5pt}
-
-  \vspace{2.2cm}
-  \begin{spacing}{1.9}
+  \vspace*{1cm}
+  {\kaishu\zihao{1} 北京信息科技大学\par}
+  \vspace{1.5cm}
+  {\kaishu\zihao{0}\bfseries 毕业设计（论文）\par}
+  \vspace{2.7cm}
+  {\songti\zihao{4}
+  \renewcommand{\arraystretch}{2.5}
   \begin{tabular}{rl}
-    {\heiti\zihao{4} 学\qquad 院：} & {\zihao{4}\underline{\makebox[7.5cm][c]{\ThesisSchool}}} \\
-    {\heiti\zihao{4} 专\qquad 业：} & {\zihao{4}\underline{\makebox[7.5cm][c]{\ThesisMajor}}} \\
-    {\heiti\zihao{4} 学生姓名：}     & {\zihao{4}\underline{\makebox[7.5cm][c]{\ThesisAuthor}}} \\
-    {\heiti\zihao{4} 学\qquad 号：} & {\zihao{4}\underline{\makebox[7.5cm][c]{\ThesisID}}} \\
-    {\heiti\zihao{4} 指导教师：}     & {\zihao{4}\underline{\makebox[7.5cm][c]{\ThesisAdvisor}}} \\
-    {\heiti\zihao{4} 完成日期：}     & {\zihao{4}\underline{\makebox[7.5cm][c]{\ThesisDate}}} \\
-  \end{tabular}
-  \end{spacing}
-
+    题\qquad 目 & \underline{\makebox[9.5cm]{\ThesisTitle}} \\
+    学\qquad 院 & \underline{\makebox[9.5cm]{\ThesisSchool}} \\
+    专\qquad 业 & \underline{\makebox[9.5cm]{\ThesisMajor}} \\
+    学生姓名 & \underline{\makebox[3.5cm]{\ThesisAuthor}}\quad 班级/学号\quad
+      \underline{\makebox[3cm]{\ThesisClass/\ThesisID}} \\
+    指导老师/督导老师 & \underline{\makebox[9.5cm]{\ThesisAdvisor{} / \ThesisSupervisor}} \\
+    起止时间 & \underline{\makebox[9.5cm]{\ThesisDate}} \\
+  \end{tabular}\par}
   \vfill
-  {\kaishu\zihao{5} 阶段性初稿。实验数据来自 MuJoCo 与 Meta-World~v3 仿真。实物应用方案待确认，尚无实机验证结果。\par}
-  \vspace{0.8cm}
+  {\zihao{5} 阶段性初稿。实验数据来自仿真，实物应用待验证。\par}
 \end{titlepage}
+
+% 纸质版在封面后插入经审定的任务书。系统已有任务书时不重复插入。
+\input{chapters/declarations}
 
 % ==================== 前置部分（罗马页码） ====================
 \frontmatter
@@ -78,13 +76,12 @@
 \input{chapters/04-experiments}
 \input{chapters/05-conclusion}
 
+\input{chapters/closing}
+
 % ==================== 参考文献 ====================
 \clearpage
 \phantomsection
 \addcontentsline{toc}{chapter}{参考文献}
 \bibliography{references}
-
-% ==================== 致谢 ====================
-\input{chapters/99-acknowledgements}
 
 \end{document}

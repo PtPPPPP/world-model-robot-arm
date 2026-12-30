@@ -236,3 +236,38 @@ step,episode_reward,episode_success
 ### 6.1 同日 16:29 开门 seed 2、3 训练前检查
 
 再次运行 `lsb_release -a`、`nvidia-smi`、`df -h /`、`python3 --version` 与 `.venv/bin/python --version`，Ubuntu 24.04.5 LTS，根分区余 53G，RTX 5060 Laptop 8151 MiB、驱动 595.112.07，训练前整卡占用 15 MiB。系统 Python 3.12.3，项目隔离环境 3.11.18，PyTorch 2.7.1+cu128，CUDA 可用，2×2 全 1 矩阵乘积各元素为 2，89 个包依赖检查通过。
+
+### 6.2 训练卡顿排查
+
+2026-12-29 22:54，用户反馈训练全程桌面卡顿、风扇响或发热。用 `lsb_release -a`、`uname -r`、`df -h / /dev/shm`、`free -h`、`python3 --version` 复核。Ubuntu、内核和 Python 版本同 §6，根分区余 81G，内存可用 20 GiB。当时未发现项目训练进程。`powerprofilesctl get` 返回 performance，`prime-select query` 返回 on-demand，内屏 eDP-1 接 i915。不能据此推定训练时的电源模式。
+
+- `nvidia-smi` 报 `Failed to initialize NVML: Driver/library version mismatch`。查 `/var/log/dpkg.log`，22:40 更新驱动。用 `cat /sys/module/nvidia/version` 实测已加载 595.112.07，`modinfo -F version nvidia` 与 `readlink -f /lib/x86_64-linux-gnu/libnvidia-ml.so.1` 显示磁盘模块和库均为 595.112.13。内核日志确认 API mismatch，存在 `/var/run/reboot-required`。项目 PyTorch 报 NVML 警告，CUDA 可用性仍为 True，`(torch.ones(2, device="cuda")+1).tolist()` 得 [2.0, 2.0]。按 [Ubuntu 的排查说明](https://ubuntu.com/server/docs/how-to/graphics/install-nvidia-drivers/#driver-library-version-mismatch-error)，保存工作后重启，复核 `nvidia-smi` 及模块版本。未重启。此更新晚于下午的实验。
+- 回看开门三次训练 `logs/mw-door-open/*/baseline*/gpu_mem.log`，按每个文件第 3 列算术平均，整卡功耗依次为 52.75、49.54、53.62 W。每约 10 秒采样，最高温度 70°C，最高显存 844 MiB。用 `LC_ALL=C sar -u -r -W -q PSI -s 16:30:01 -e 17:30:03 -f /var/log/sysstat/sa29` 回看覆盖种子 2、3 的时段，各 10 分钟区间 CPU 总体空闲 74.28%–83.83%，未见换页，存在 I/O 等待。sysstat 日志会轮转。缺少同期 CPU 温度和桌面帧延迟，无法确定卡顿原因。CPU 热限频计数为开机累计值，不能归因到某次训练。
+
+#### 可选低负载短测
+
+1. 重启后先执行 `nvidia-smi`。若仍然报错，先复核上节的两个版本。建议插电、保持进出风口畅通，在 Ubuntu 设置中选「平衡」，也可以用 `powerprofilesctl set balanced`。这是整机设置，脚本本身不会调整。原模式可用 `powerprofilesctl set performance` 恢复。
+2. 从项目根目录执行 `bash scripts/quiet_probe.sh`。限定本次进程组每 20 ms 最多用 16 ms CPU 时间（合计 0.8 个逻辑核），nice 10，OMP/MKL/OpenBLAS 各 1 线程。没有直接限制 GPU 功耗，可能减慢训练。单跑 mw-door-open 种子 1，3000 步，关闭录像和权重保存，仅作响应及散热排查，不计入正式结果。
+3. 记录卡顿时间，对照 `logs/mw-door-open/1/quiet_probe_*/` 中的 `power-profile.txt`、`train.log` 和 `resources.csv`。约每 2 秒采集一次 CPU 封装温度（毫摄氏度）、累计热限频时间（毫秒，比较首尾差值）、整卡温度、功耗、利用率和显存。若短测仍然卡，先分析记录再决定是否迁移。短测不能替代半小时持续负载验证。
+
+已执行 `bash -n scripts/quiet_probe.sh`、`bash scripts/quiet_probe.sh --dry-run`，并用上游 `train.py --cfg job` 复核最终配置。用临时目录模拟 GPU 查询与训练程序，实测 CPU 配额、优先级、采样写入及非零退出码传递。真实执行 `bash scripts/quiet_probe.sh` 因 NVML 预检失败退出 1，未启动训练，未实测降温、耗时或桌面流畅度。未切换电源模式，未作 Windows 对比。
+
+### 6.3 论文校订时复查
+
+2026-12-30 13:18，`nvidia-smi` 已能返回驱动 595.112.13、CUDA 13.2，`cat /sys/module/nvidia/version` 同为 595.112.13。`lsb_release -a` 为 Ubuntu 24.04.5 LTS，`df -h /` 可用 82G，`python3 --version` 为 3.12.3，`.venv/bin/python --version` 为 3.11.18。未执行训练或负载测试。论文保留训练时驱动版本。
+
+### 6.4 独立场景评测前检查
+
+2026-12-30 13:35 CST。执行 `nvidia-smi`、`lsb_release -a`、`df -h /`、`python3 --version`、`.venv/bin/python --version`。Ubuntu 24.04.5 LTS，根分区可用 75G，GPU 驱动 595.112.13，显存 15 / 8151 MiB。系统 Python 3.12.3，项目 Python 3.11.18。项目 PyTorch 2.7.1+cu128 的 CUDA 可用，GPU 上长度 2 的全 1 张量加 1 得 [2.0, 2.0]。训练后驱动版本有更新，跨批次不直接比较微小耗时差别。
+
+### 6.5 规划随机性复核前检查
+
+2026-12-30 19:23（UTC+8），`lsb_release -a` 为 Ubuntu 24.04.5 LTS，`df -h` 根分区剩余 75G（74% 已用），`python3 --version` 为 3.12.3。使用项目 `.venv/bin/python` 3.11.18 和 PyTorch 2.7.1+cu128。`nvidia-smi` 显示驱动 595.112.13，显存 15/8151 MiB，48°C。PyTorch 识别 RTX 5060 Laptop GPU，`torch.cuda.is_available()` 为 True，`torch.arange(4, device="cuda").sum()` 返回 6。上游 332f19e 的 diff 与仓库补丁经 cmp 核对一致，三个 final.pt 的 sha256sum 与各自 run.json 匹配。沿用 compile=false。
+
+### 6.6 恢复后的归档与版面复核
+
+2026-12-30 23:30（UTC+8），`lsb_release -a` 仍为 Ubuntu 24.04.5 LTS，`df -h /` 显示根分区可用 151G（已用 47%）。`nvidia-smi` 查询 RTX 5060 Laptop GPU，驱动 595.112.13，47°C，显存 15/8151 MiB。`python3 --version` 为 3.12.3，复核使用 `.venv/bin/python` 3.11.18。此阶段使用已有记录和本机 Tectonic，无需重新训练。
+
+### 6.7 开题报告整理
+
+2026-12-30 23:38（UTC+8），`lsb_release -a` 显示 Ubuntu 24.04.5 LTS，`df -h /` 可用 151G，`nvidia-smi` 显示 RTX 5060 Laptop GPU、驱动 595.112.13、42°C。系统 Python 3.12.3，数据复核仍使用项目 Python 3.11.18。Word 排版使用独立文档运行时和 headless LibreOffice，无新训练。
